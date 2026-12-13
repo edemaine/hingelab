@@ -6,6 +6,8 @@ const unfold=Unfold(g)
 const manual=Manual(g)
 const {add,sub,mul,norm,rotate}=g
 const icons={
+  moon:'M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   help:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20 M9 9a3 3 0 1 1 4 2.8Q12 12 12 14 M12 17v.1',
   reset:'M3 4v6h6 M4 9a9 9 0 1 1 1 9',
   download:'M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5',
@@ -25,6 +27,22 @@ function icon(name) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
 }
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon))
+function setTheme(theme) {
+  document.documentElement.dataset.theme=theme
+  const dark=theme==='dark',button=$('theme')
+  button.innerHTML=icon(dark?'sun':'moon')
+  button.title=dark?'Switch to light mode':'Switch to dark mode'
+  button.setAttribute('aria-label',button.title)
+}
+setTheme(document.documentElement.dataset.theme)
+systemDark.addEventListener('change',e=>{
+  if (!themeChoice) setTheme(e.matches?'dark':'light')
+})
+$('theme').onclick=()=>{
+  themeChoice=document.documentElement.dataset.theme==='dark'?'light':'dark'
+  setTheme(themeChoice)
+  try { localStorage.setItem('hingelab.theme',themeChoice) } catch {}
+}
 const regular=(n,r=1)=>Array.from({length:n},(_,i)=>rotate([0,-r],i*2*Math.PI/n))
 const presets={
   Square:[[0,0],[1,0],[1,1],[0,1]],
@@ -252,8 +270,8 @@ function alignment(i) {
 function caption(i,x,y,mobile) {
   const title=result.targets[i]?.name || 'Partner'
   const size=mobile?15:18, offset=title.length*size*.255+11
-  return `<g transform="translate(${x-offset} ${y-6})"><rect x="-12" y="-12" rx="6" width="24" height="24" fill="${ink}"/>${textAt([0,5],letters[i],14,'white',650)}</g>`+
-    textAt([x+16,y],title,size,ink,650)
+  return `<g class="caption"><g transform="translate(${x-offset} ${y-6})"><rect x="-12" y="-12" rx="6" width="24" height="24" fill="${ink}"/>${textAt([0,5],letters[i],14,'white',650)}</g>`+
+    textAt([x+16,y],title,size,ink,650)+'</g>'
 }
 function pair(w,h) {
   const mobile=w<550, s=mobile? .385:.361
@@ -292,9 +310,9 @@ function pair(w,h) {
     html+=numbers(ps)
     html+=caption(i,pos(i),y,mobile)
     const detail=fitResult.source ? n.outline.length+' vertices' : fit ? pct(fit.mse)+' error' : 'Unconstrained'
-    html+=textAt([pos(i),y+24],detail,mobile?12:14,'#62737b',450)
+    html+='<g class="detail">'+textAt([pos(i),y+24],detail,mobile?12:14,'#62737b',450)+'</g>'
   })
-  html+=`<g transform="translate(${w/2} ${cy}) scale(${mobile?.74:1})" stroke="#6c7b80" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-14 -5H14l-6-6M14 5H-14l6 6"/></g>`
+  html+=`<g class="exchange" transform="translate(${w/2} ${cy}) scale(${mobile?.74:1})" stroke="#6c7b80" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-14 -5H14l-6-6M14 5H-14l6 6"/></g>`
   if (editingCuts) html+=editHandles(fitResult.model,maps,scale)
   return html
 }
@@ -511,7 +529,7 @@ function motionStatus() {
   const label=$('check')
   label.textContent=r.clear ? 'No overlap detected · Numerical motion check' :
     r.unknown ? 'Could not check this path' : 'Overlap detected · '
-  label.style.color=r.clear?'#00796b':'#a33c21'
+  label.style.color=r.clear?'var(--accent)':'var(--warning)'
   if (r.at!=null) {
     const jump=document.createElement('button')
     jump.textContent='Inspect at '+(100*r.at).toFixed(1)+'%'

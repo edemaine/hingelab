@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>HingeLab · Reversible dissections</title>
+<script>
+  // Apply the preference before the first paint, including on local files.
+  const systemDark=matchMedia('(prefers-color-scheme: dark)')
+  let themeChoice
+  try {
+    const saved=localStorage.getItem('hingelab.theme')
+    if (saved==='dark' || saved==='light') themeChoice=saved
+  } catch {} // Storage may be disabled.
+  document.documentElement.dataset.theme=themeChoice || (systemDark.matches?'dark':'light')
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,6 +33,7 @@
   </div>
   <div class="subtitle">Reversible hinged dissections</div>
   <div class="spacer"></div>
+  <button id="theme" class="plain" aria-label="Toggle dark mode"></button>
   <button id="help" class="plain"><i data-icon="help"></i>How it works</button>
   <button id="export" class="outline"><i data-icon="download"></i>Export SVG</button>
 </header>

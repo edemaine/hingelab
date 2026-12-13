@@ -1,41 +1,55 @@
 :root {
   --ink:#192d37; --muted:#61717a; --line:#dce2e3; --mint:#e0f4ef; --accent:#00796b;
+  color-scheme:light;
+  --panel:#fff; --canvas:#f8f9f7; --dot:#cdd5d5; --border:#cfd8da; --control:#485b64;
+  --track:#eff2f3; --thumbnail:#f1f5f5; --hover:#f2f6f5; --mint-hover:#c7eee5;
+  --on-accent:#fff; --accent-hover:#006357; --warning:#a33c21;
   --shadow:0 2px 5px #253b4110,0 1px 2px #253b4106;
   font:14px/1.4 "Segoe UI", system-ui, sans-serif;
-  color:var(--ink); background:white; accent-color:var(--accent);
+  color:var(--ink); background:var(--panel); accent-color:var(--accent);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --ink:#eaf2f6; --muted:#acbec8; --line:#33444f; --mint:#163e3b; --accent:#61d9c2;
+  --panel:#18242d; --canvas:#101920; --dot:#354652; --border:#415461; --control:#c5d4dc;
+  --track:#0f1920; --thumbnail:#253843; --hover:#263943; --mint-hover:#20514c;
+  --on-accent:#0b2926; --accent-hover:#85e6d2; --warning:#ffab93;
+  --shadow:0 2px 6px #0003,0 1px 2px #0002;
 }
 * {box-sizing:border-box}
 body,h2,p {margin:0}
 body {height:100dvh; display:flex; flex-direction:column}
 button,select,textarea,input {color:inherit; font:inherit}
-button,select {background:white; border:0; cursor:pointer; font-weight:550}
+button,select {background:var(--panel); border:0; cursor:pointer; font-weight:550}
 button,.row,header,.brand,form,nav,.seg,.bottom,#zoom {display:flex; align-items:center}
 button {justify-content:center; gap:8px; padding:9px 13px; border-radius:8px; white-space:nowrap}
-button:hover,select:hover {background:#f2f6f5}
+button:hover,select:hover {background:var(--hover)}
 button:disabled {opacity:.55; cursor:default}
 button:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid #56b9ad}
 button svg, i svg {width:18px; height:18px; display:block; flex-shrink:0}
 i {display:inline-block}
 i[data-icon=down] svg {width:15px}
-.outline,.select,.input {border:1px solid #cfd8da; border-radius:9px; box-shadow:0 1px 2px #17354208}
-.icon {padding:7px; color:#485b64}
+.outline,.select,.input {border:1px solid var(--border); border-radius:9px; box-shadow:0 1px 2px #17354208}
+.icon {padding:7px; color:var(--control)}
 header {padding:0 28px; height:72px; flex-shrink:0; border-bottom:1px solid var(--line); gap:13px}
 .brand {font-size:24px; font-weight:720; letter-spacing:-1px; gap:10px}
 .subtitle {border-left:1px solid var(--line); padding:3px 0 3px 21px; margin-left:8px; color:var(--muted)}
 .spacer {flex:1}
+#theme {padding:10px}
+#theme svg {width:20px; height:20px}
 .row,form,.bottom {justify-content:space-between}
 main {display:flex; flex:1; min-height:0}
 aside {width:clamp(310px,23vw,356px); border-right:1px solid var(--line); overflow:auto; flex-shrink:0; padding:0 25px}
 section {padding:23px 0 26px}
 section+section {border-top:1px solid var(--line)}
 h2 {font-size:18px; letter-spacing:-.45px; font-weight:650}
-.seg {background:#eff2f3; padding:4px; border-radius:10px; gap:3px}
+.seg {background:var(--track); padding:4px; border-radius:10px; gap:3px}
 .seg button {font-size:13px; background:transparent; flex:1; color:var(--muted); padding:7px 6px; border-radius:7px}
 .seg button:hover {color:var(--ink)}
-.seg .active {color:var(--ink); background:white; box-shadow:0 1px 4px #192d3721}
+.seg .active {color:var(--ink); background:var(--panel); box-shadow:0 1px 4px #192d3721}
 #count {margin:15px 0}
 #examples {margin-left:auto; font-size:13px; padding:6px 9px; color:var(--accent); background:var(--mint)}
-#examples:hover {background:#c7eee5}
+#examples:hover {background:var(--mint-hover)}
 #credit {font-size:12px}
 #credit a {color:var(--accent)}
 #adopt {width:100%; margin-top:12px; color:var(--accent); font-size:13px}
@@ -51,7 +65,7 @@ h2 {font-size:18px; letter-spacing:-.45px; font-weight:650}
 .choose small {font-size:12px; font-weight:500}
 .input .icon {margin-left:3px}
 .input .icon svg {width:16px}
-.thumb {width:42px; height:42px; background:#f1f5f5; border-radius:7px; padding:6px}
+.thumb {width:42px; height:42px; background:var(--thumbnail); border-radius:7px; padding:6px}
 label {display:flex; gap:9px; align-items:center; font-weight:550}
 section label {margin:21px 0 9px}
 .select {position:relative; overflow:hidden}
@@ -64,30 +78,41 @@ input[type=range] {width:100%; cursor:pointer; display:block; margin:4px 0; heig
 .ends {font-size:12px; margin-top:7px}
 section .screen {font-size:13px; cursor:pointer; margin:19px 0 0; font-weight:450}
 .screen+#solve {margin-top:17px}
-.primary {width:100%; background:var(--accent); color:white; height:46px; margin-top:26px; font-size:15px; box-shadow:0 2px 3px #00383018}
-.primary:hover,.round:hover {background:#006357}
+.primary {width:100%; background:var(--accent); color:var(--on-accent); height:46px; margin-top:26px; font-size:15px; box-shadow:0 2px 3px #00383018}
+.primary:hover,.round:hover {background:var(--accent-hover)}
 p {line-height:1.55; margin-top:13px}
-article {background:#f8f9f7; flex:1; min-width:0; position:relative; overflow:hidden}
-#stage,#editor {background-image:radial-gradient(#cdd5d5 .85px,transparent 1px); background-size:20px 20px}
+article {background:var(--canvas); flex:1; min-width:0; position:relative; overflow:hidden}
+#stage,#editor {background-image:radial-gradient(var(--dot) .85px,transparent 1px); background-size:20px 20px}
 #stage {position:absolute; inset:0; cursor:grab; touch-action:none}
 #stage:active {cursor:grabbing}
 #drawing {display:block; width:100%; height:100%; user-select:none}
 #drawing .part {transition:opacity .15s}
 #drawing .dim {opacity:.36}
+/* Keep the SVG's own colors for standalone exports and text on the pieces. */
+[data-theme="dark"] .caption>text,[data-theme="dark"] .caption rect {fill:var(--ink)}
+[data-theme="dark"] .caption>g text {fill:var(--canvas)}
+[data-theme="dark"] .detail text {fill:var(--muted)}
+[data-theme="dark"] .exchange {stroke:var(--muted)}
+[data-theme="dark"] #drawing polygon[stroke-dasharray] {
+  stroke:white; filter:drop-shadow(0 0 1px #000);
+}
+[data-theme="dark"] #editor polyline {stroke:var(--accent); fill:var(--mint)}
+[data-theme="dark"] #editor polyline[fill="none"] {fill:none}
+[data-theme="dark"] .thumb polygon {fill:var(--mint); stroke:var(--accent)}
 .toolbar,.bottom {position:absolute; left:24px; right:24px; pointer-events:none; z-index:2}
 .toolbar {top:23px; display:flex; justify-content:center}
 .toolbar>*,.bottom>* {pointer-events:auto}
-.floating {background:white; border:1px solid var(--line); box-shadow:var(--shadow); border-radius:11px}
+.floating {background:var(--panel); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:11px}
 #manual {position:absolute; top:82px; left:50%; transform:translateX(-50%); max-width:96%; font-size:13px}
 #tweak {color:var(--accent); background:transparent}
 #tweak:hover {background:var(--mint)}
 #tools {display:flex; align-items:center; gap:3px; padding:4px}
 #tools button {padding:7px 9px}
 #editHint {font-size:12px; padding:0 9px; white-space:nowrap}
-#editHint.warning {color:#a33c21}
+#editHint.warning {color:var(--warning)}
 #forward svg {transform:scaleX(-1)}
-#done {background:var(--accent); color:white}
-#done:hover {background:#006357}
+#done {background:var(--accent); color:var(--on-accent)}
+#done:hover {background:var(--accent-hover)}
 #stage[data-action=point] {cursor:move}
 #stage[data-action=edge] {cursor:crosshair}
 .handles {pointer-events:none}
@@ -115,7 +140,7 @@ article {background:#f8f9f7; flex:1; min-width:0; position:relative; overflow:hi
 }
 @keyframes spin {to {transform:rotate(1turn)}}
 nav {padding:4px; gap:3px}
-nav button {padding:9px 16px; color:#56666e}
+nav button {padding:9px 16px; color:var(--control)}
 nav button.active {color:var(--accent); background:var(--mint)}
 #view {position:absolute; right:0; top:2px; padding:10px 12px}
 .pop {position:absolute; z-index:4; padding:9px; box-shadow:0 6px 24px #12252d18, var(--shadow)}
@@ -138,20 +163,20 @@ input[type=checkbox] {width:16px; height:16px; margin:0; cursor:pointer}
 #motionPanel .row,#tilePanel .row {gap:14px}
 #motionPanel small {display:block; text-align:center; margin-top:7px; font-size:12px}
 #motionPanel select {font-size:13px}
-.round {background:var(--accent); border-radius:50%; padding:10px; color:white}
+.round {background:var(--accent); border-radius:50%; padding:10px; color:var(--on-accent)}
 #tilePanel .seg {width:180px}
 #tilePanel label {white-space:nowrap}
-dialog {border:1px solid var(--line); color:inherit; border-radius:18px; padding:24px; width:min(460px,94vw); box-shadow:0 12px 60px #12252d22}
+dialog {background:var(--panel); border:1px solid var(--line); color:inherit; border-radius:18px; padding:24px; width:min(460px,94vw); box-shadow:0 12px 60px #12252d22}
 dialog::backdrop {background:#14273550}
 dialog form {margin-bottom:16px}
-#editor {margin-top:12px; width:100%; display:block; touch-action:none; cursor:crosshair; background-color:#f8faf9; border:1px solid var(--line); border-radius:10px}
+#editor {margin-top:12px; width:100%; display:block; touch-action:none; cursor:crosshair; background-color:var(--canvas); border:1px solid var(--line); border-radius:10px}
 #editor circle {cursor:move}
 #edit p {margin:8px 0}
-#error {color:#af351b}
+#error {color:var(--warning)}
 summary {font-size:13px; font-weight:600; cursor:pointer}
 textarea {width:100%; margin-top:8px; font:13px monospace}
 #guide {width:min(560px,94vw); padding-top:0; scroll-padding-top:76px}
-#guide form {position:sticky; top:0; padding:16px 0 12px; background:white; border-bottom:1px solid var(--line)}
+#guide form {position:sticky; top:0; padding:16px 0 12px; background:var(--panel); border-bottom:1px solid var(--line)}
 #guide a,#showCredits {color:var(--accent)}
 #showCredits {display:inline; padding:0; text-decoration:underline}
 #sources {margin:0; font-size:13px; line-height:1.5}
@@ -188,6 +213,7 @@ h3 {margin:18px 0 0; font-size:15px}
   .brand {font-size:20px; gap:6px}
   .brand svg {width:29px}
   header button {padding:8px; font-size:13px}
+  #theme {padding:7px}
   #help {font-size:0; gap:0}
   main {display:flex; flex-direction:column}
   article {order:-1; flex:none; height:clamp(385px,54dvh,620px); border-bottom:1px solid var(--line)}
@@ -237,6 +263,8 @@ h3 {margin:18px 0 0; font-size:15px}
   nav button {padding:8px 7px}
 }
 @media(max-width:365px) {
+  header {padding:0 8px; gap:3px}
+  #export {gap:4px; padding:7px}
   nav button {padding:8px 4px; font-size:11px}
   #view {padding:8px}
 }
