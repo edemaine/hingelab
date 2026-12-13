@@ -37,6 +37,12 @@ header {padding:0 28px; height:72px; flex-shrink:0; border-bottom:1px solid var(
 .spacer {flex:1}
 #theme {padding:10px}
 #theme svg {width:20px; height:20px}
+#fileStatus {
+  position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:10;
+  display:flex; align-items:center; gap:6px; width:max-content; max-width:calc(100% - 24px);
+  padding:5px 6px 5px 14px;
+}
+#fileStatus.warning {color:var(--warning)}
 .row,form,.bottom {justify-content:space-between}
 main {display:flex; flex:1; min-height:0}
 aside {width:clamp(310px,23vw,356px); border-right:1px solid var(--line); overflow:auto; flex-shrink:0; padding:0 25px}
@@ -203,8 +209,11 @@ h3 {margin:18px 0 0; font-size:15px}
   nav button {padding:9px 11px}
   #data span {display:none}
 }
+@media(max-width:1060px) {
+  .subtitle {display:none}
+}
 @media(max-width:920px) {
-  .subtitle,#view span,#view i:last-child {display:none}
+  #view span,#view i:last-child {display:none}
   nav button {padding:9px; font-size:13px; gap:5px}
 }
 @media(max-width:760px) {
@@ -246,6 +255,7 @@ h3 {margin:18px 0 0; font-size:15px}
   #tilePanel .seg {width:148px}
 }
 @media(max-width:510px) {
+  #loadDesign,#saveDesign,#export {font-size:0; gap:0}
   #gallery {padding:15px}
   #pairs {gap:7px}
   #pairs button {font-size:12px; padding:10px 2px}
@@ -264,7 +274,7 @@ h3 {margin:18px 0 0; font-size:15px}
 }
 @media(max-width:365px) {
   header {padding:0 8px; gap:3px}
-  #export {gap:4px; padding:7px}
+  #export {padding:7px}
   nav button {padding:8px 4px; font-size:11px}
   #view {padding:8px}
 }

@@ -2,6 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const g=require('./geometry.js')()
 const solver=require('./solver.js')(g)
+const designs=require('./design.js')(g,solver)
 const motion=require('./motion.js')(g)
 const unfold=require('./unfold.js')(g)
 const manual=require('./manual.js')(g)
@@ -379,6 +380,62 @@ function verifyGroup(model,net) {
 }
 
 const surfaces=require('./examples.js').surfaces(g)
+test('saved designs recover editable geometry, targets and the original search scope',()=>{
+  const models=[g.dudeney(),...require('./examples.js')(g).map(e=>e.model),
+    ...surfaces.map(e=>e.model),g.tiles.seed('custom',false,[37.5,98])]
+  for (const model of models) {
+    const custom=model.family==='custom'
+    const search={family:custom?'custom':'all',angles:model.angles,weight:.75,
+      bends:custom?0:null,clear:custom}
+    const targets=unmarked(model).map((poly,i)=>({name:'Shape '+i,poly}))
+    const original={model,search,targets,manual:true}
+    const view={mode:'unfold',time:451,side:1,open:0}
+    const file=JSON.stringify(designs.write(original,null,view))
+    const saved=designs.read(JSON.parse(file))
+    assert.equal(saved.legacy,false)
+    assert.deepEqual(saved.result.targets,targets)
+    assert.deepEqual(saved.view,view)
+    assert.deepEqual(g.construct(saved.result.model),g.construct(model))
+    assert.equal(saved.result.loss,0)
+    assert.equal(JSON.stringify(designs.write(saved.result,null,saved.view)),file)
+  }
+})
+test('saved edits preserve a single target, its inactive partner and a double cover',()=>{
+  const search={family:'auto',weight:.25,bends:12,clear:true}
+  const expanded=manual.expand(g.dudeney())
+  const model=manual.insert(expanded,manual.controls(expanded).edges[0],.4)
+  const one={model,search,manual:true,targets:[{name:'Square',poly:square}],
+    inactiveTarget:{name:'Custom',poly:fish}}
+  const {result}=designs.read(JSON.parse(JSON.stringify(designs.write(one))))
+  assert.deepEqual(result.model,model)
+  assert.deepEqual(result.search,search)
+  assert.equal(result.fits.length,1)
+  assert.deepEqual(result.inactiveTarget,one.inactiveTarget)
+
+  const original=surfaces.find(e=>e.model.family==='pgg').model
+  const {fit,polygons}=solver.lift(original)
+  const targets=polys=>polys.map(poly=>({name:'Custom',poly}))
+  const base={model:original,targets:targets(unmarked(original)),search:{...search,family:'pgg',clear:false}}
+  const cover={...fit,targets:targets(polygons),search:{...search,family:'envelope'}}
+  const loaded=designs.read(JSON.parse(JSON.stringify(designs.write(cover,base))))
+  assert.deepEqual(loaded.beforeLift.model,original)
+  assert.deepEqual(loaded.beforeLift.search,base.search)
+  assert.deepEqual(loaded.result.model,fit.model)
+})
+test('load legacy coordinates, rebuild derived data and reject invalid designs',()=>{
+  const legacy={model:g.dudeney(),targets:[{name:'Custom',poly:fish}],
+    checks:[{clear:true}],fits:[],loss:0}
+  const {result,legacy:old}=designs.read(legacy)
+  assert.ok(old && result.loss>0 && result.fits.length===1)
+  assert.equal(result.checks,undefined)
+  assert.deepEqual(result.search,{family:'auto',bends:null,weight:.5,clear:false,angles:undefined})
+  const file=designs.write(result)
+  for (const fields of [{version:2},{model:{}},{targets:[]},{targets:[{name:'Bad',poly:[[0,1]]}]},
+    {search:{...result.search,bends:13}},{search:{...result.search,weight:NaN}},
+    {model:{...legacy.model,splits:[0,8]}},{model:{...legacy.model,logWidth:Infinity}},
+    {model:{...legacy.model,trees:[[0,0,0,0],[0,0,0,0]]}}])
+    assert.throws(()=>designs.read({...file,...fields}))
+})
 test('all six additional tile-makers cover the plane and recover their outlines in either order',()=>{
   assert.equal(surfaces.length,6)
   for (const {model} of surfaces) {

@@ -34,9 +34,13 @@
   <div class="subtitle">Reversible hinged dissections</div>
   <div class="spacer"></div>
   <button id="theme" class="plain" aria-label="Toggle dark mode"></button>
-  <button id="help" class="plain"><i data-icon="help"></i>How it works</button>
-  <button id="export" class="outline"><i data-icon="download"></i>Export SVG</button>
+  <button id="help" class="plain" aria-label="How it works"><i data-icon="help"></i>How it works</button>
+  <button id="loadDesign" class="plain" title="Load design (JSON)" aria-label="Load design"><i data-icon="folder"></i>Load</button>
+  <input id="designFile" type="file" accept=".json,application/json" hidden>
+  <button id="saveDesign" class="plain" title="Save design (JSON)" aria-label="Save design"><i data-icon="save"></i>Save</button>
+  <button id="export" class="outline" title="Export SVG" aria-label="Export SVG"><i data-icon="download"></i>Export SVG</button>
 </header>
+<div id="fileStatus" class="floating" hidden><span role="status"></span><button class="icon" aria-label="Dismiss"><i data-icon="close"></i></button></div>
 <main>
   <aside>
     <section>
@@ -201,7 +205,10 @@
   <p><b>Auto</b> preserves detailed cuts and tries two bends per edge on new designs. Set a numeric limit to cap bends on each arm and on the spine between junctions. For tile pairs it caps each independent boundary path. Zero requires straight edges. A lower limit can rule out the original design.</p>
   <h3>Read the result</h3>
   <p>Each error is the RMS distance between 64 corresponding boundary samples after area normalization and rigid alignment, as a percentage of the square root of area. Dashed outlines show the targets. Click the surface name for measurements.</p>
-  <p>Drag to pan. Export SVG saves the current diagram. Download the coordinates from the surface panel.</p>
+  <p>Drag to pan. <b>Export SVG</b> saves the current diagram. Download the coordinates from the surface panel.</p>
+  <h3>Save and reopen a design</h3>
+  <p><b>Save</b> downloads a JSON file with the editable design, targets and search settings. Use <b>Load</b> to pick up where you left off. The geometry opens without a new search. Choose <b>Optimize shapes</b> when you want to refine it.</p>
+  <p>You can also load coordinate exports. Older files use default search settings. Loading replaces the current design and clears undo history, so save any changes you want to keep first.</p>
   <h3>Edit a dissection</h3>
   <p>Turn on <b>View → Hinge parallelogram</b> to see how the four hinges line up. They correspond to the 4-base in Jin Akiyama and Kiyoko Matsunaga’s <a href="https://www.jstage.jst.go.jp/article/ipsjjip/28/0/28_750/_article" target="_blank" rel="noopener">algorithm for folding Conway tiles</a>. These points become the four vertices of the folded surface.</p>
   <p>Choose <b>Edit dissection</b>. Drag a point on a cut or outline to move all its copies. Click an edge to add a bend. Select a bend to remove it. White rings reshape the shared hinge parallelogram around its center. Hold Shift to keep its shear fixed. Triangle hinges stay fixed while you edit the two Y-shaped trees. Drag empty space to pan.</p>
@@ -234,6 +241,7 @@
 <script src="examples.js"></script>
 <script src="recognize.js"></script>
 <script src="solver.js"></script>
+<script src="design.js"></script>
 <script src="motion.js"></script>
 <script src="unfold.js"></script>
 <script src="studio.js"></script>

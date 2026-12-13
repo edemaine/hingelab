@@ -45,6 +45,23 @@ one original tile and one reflected copy.
 at least 1°. The solver holds those angles fixed. This mode is separate
 from the tile-maker search and has no tiling guarantee.
 
+### Save and load
+
+**Save** downloads an editable HingeLab JSON file. **Load** opens it locally
+without running the optimizer. The file stores the model, manual edits,
+target polygons, surface selection, bend limit, fit priority, clear-motion
+setting and any custom triangle angles. For example, a Klein bottle found
+with **All tile-makers** reopens with that search scope still selected.
+Choose **Optimize shapes** to search again from the restored design.
+
+The active tab, selected hinge, tiling side and animation position are saved.
+Playback resumes paused. A saved double cover includes the original projective
+plane design. Loading clears undo history and fits the view to your screen.
+
+**Load** also accepts **Coordinates (JSON)** exports. Older exports preserve
+the geometry and targets but lack search settings. HingeLab uses the model
+family when available, automatic bends, equal priority and no motion filter.
+
 ### Export
 
 **Export SVG** saves the current view. Click the surface name for a JSON

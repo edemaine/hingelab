@@ -1,6 +1,7 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const g=Geometry(), solver=Solver(g)
+const designs=DesignFiles(g,solver)
 const motionCheck=MotionCheck(g)
 const unfold=Unfold(g)
 const manual=Manual(g)
@@ -11,6 +12,8 @@ const icons={
   help:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20 M9 9a3 3 0 1 1 4 2.8Q12 12 12 14 M12 17v.1',
   reset:'M3 4v6h6 M4 9a9 9 0 1 1 1 9',
   download:'M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5',
+  folder:'M3 18V5h7l2 3h9v3M3 19l3-8h16l-3 8Z',
+  save:'M4 3h12l5 5v13H3V3Z M8 3v6h8V3 M7 21v-8h10v8',
   pair:'M3 3h18v18H3z M3 13l8-5 10 5M11 8l2-5M11 8l3 13',
   play:'M6 3l14 9-14 9z',pause:'M8 4v16M16 4v16',
   reverse:'M3 8h18l-5-5M21 16H3l5 5',
@@ -65,6 +68,7 @@ const examples=[
   ...Examples(g),...SurfaceExamples(g)
 ]
 const preset=name=>({name,poly:presets[name]})
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let shapes=[preset('Square'),preset('Triangle')], count=2
 let mode='pair',side=0,zoom=1,pan=[0,0],result,nets,worker
 let beforeLift
@@ -104,7 +108,7 @@ function inputs() {
   $('priority').hidden=count===1
   $('inputs').innerHTML=shapes.slice(0,count).map(({name,poly},i)=>`
     <div class="input">
-      <button class="choose" aria-label="Choose shape ${letters[i]}">${thumb(poly)}<span><small>Shape ${letters[i]}</small>${name}</span>${icon('down')}</button>
+      <button class="choose" aria-label="Choose shape ${letters[i]}">${thumb(poly)}<span><small>Shape ${letters[i]}</small>${escapeText(name)}</span>${icon('down')}</button>
       <button class="icon" title="Draw or edit shape ${letters[i]}" aria-label="Edit shape ${letters[i]}">${icon('pencil')}</button>
     </div>`).join('')
   document.querySelectorAll('.input').forEach((el,i)=>{
@@ -130,11 +134,15 @@ function changed() {
   setMode('pair')
   search()
 }
-const bendLimits=[0,1,2,3,4,5,6,7,8,12,16,24,32,48]
-function options() {
-  return {polygons:shapes.slice(0,count).map(s=>s.poly),weight:1-$('weight').value/100,
-    angles:[+$('angleA').value,+$('angleB').value],
-    bends:bendLimits[$('bends').value]??null,family:$('family').value,clear:!$('clear').disabled && $('clear').checked}
+const {bendLimits}=designs
+function searchSettings() {
+  const family=$('family').value
+  return {family,weight:1-$('weight').value/100,
+    angles:family==='custom' ? [+$('angleA').value,+$('angleB').value] : undefined,
+    bends:bendLimits[$('bends').value]??null,clear:!$('clear').disabled && $('clear').checked}
+}
+function options(config=searchSettings()) {
+  return {...config,polygons:shapes.slice(0,count).map(s=>s.poly)}
 }
 function showProgress(progress) {
   const busy=progress!=null
@@ -146,7 +154,7 @@ function showProgress(progress) {
   $('liftNote').textContent=beforeLift?'Each outline contains two copies of the original tile, one flipped.':
     'Join each tile to its glide reflection and test the two larger outlines for an exact hinged dissection.'
   $('adopt').hidden=busy || !result.manual || result.adopted
-  $('solve').disabled=busy
+  $('saveDesign').disabled=$('solve').disabled=busy
   surfaceControls()
   $('solve').querySelector('span').textContent=label
   $('optimizing').hidden=!busy
@@ -166,6 +174,8 @@ function finish(r) {
   }
   result=r
   result.targets=shapes.slice(0,count)
+  result.inactiveTarget=count===1 ? shapes[1] : undefined
+  result.search??=searchSettings()
   nets=g.develop(g.construct(r.model),r.model)
   unfoldings=overlayCopies=null
   const flat=!!r.model.tiles
@@ -183,6 +193,11 @@ function finish(r) {
   info()
   showProgress(null)
   $('credit').hidden=!r.source
+  if (r.source) {
+    const link=$('credit').querySelector('a')
+    link.href=r.source.url
+    link.textContent=r.source.label+' ↗'
+  }
   $('message').textContent=r.tries ? `${r.tries.toLocaleString()} candidates tested · ${pct(r.loss)} RMS error` : ''
   if (r.method==='previous') $('message').textContent='Current design retained · '+pct(r.loss)+' RMS error'
   if (r.method==='refined') $('message').textContent='Current design refined · '+pct(r.loss)+' RMS error'
@@ -210,7 +225,8 @@ function search() {
   beforeLift=null
   worker?.terminate()
   resetEdits()
-  const opt=options()
+  // Keep the settings of this run even if a slider moves before it finishes.
+  const config=searchSettings(),opt=options(config)
   if (opt.family==='custom' && !validAngles()) {
     showProgress(null)
     $('solve').disabled=true
@@ -221,7 +237,7 @@ function search() {
   $('credit').hidden=true
   showProgress(0)
   $('message').textContent='Searching for a compatible pair…'
-  runWorker(opt,finish)
+  runWorker(opt,r=>finish({...r,search:config}))
 }
 function runWorker(opt,complete) {
   const task=worker=new Worker(workerURL)
@@ -287,12 +303,6 @@ function loadExample({names,fit}) {
   $('weight').value=50
   $('weight').oninput()
   inputs()
-  $('credit').hidden=!fit.source
-  if (fit.source) {
-    const link=$('credit').querySelector('a')
-    link.href=fit.source.url
-    link.textContent=fit.source.label+' ↗'
-  }
   setMode('pair')
   finish({...fit})
 }
@@ -356,7 +366,7 @@ function caption(i,x,y,mobile) {
   const title=result.targets[i]?.name || 'Partner'
   const size=mobile?15:18, offset=title.length*size*.255+11
   return `<g class="caption"><g transform="translate(${x-offset} ${y-6})"><rect x="-12" y="-12" rx="6" width="24" height="24" fill="${ink}"/>${textAt([0,5],letters[i],14,'white',650)}</g>`+
-    textAt([x+16,y],title,size,ink,650)+'</g>'
+    textAt([x+16,y],escapeText(title),size,ink,650)+'</g>'
 }
 function frameCenter(net) {
   return net.paths ? mul(add(net.paths[0][0],net.paths[2].at(-1)),.5) : mul(net.hinges[2],.5)
@@ -644,10 +654,10 @@ function info() {
   $('metrics').innerHTML='<b>'+name+'</b>'+measurements.map(([k,v])=>`<div class="row">${k}<span>${v}</span></div>`).join('')+'<p>'+(description[symmetry]||'Custom triangle · tiling unverified')+'</p>'
   const save=document.createElement('button')
   save.innerHTML=icon('download')+'Coordinates (JSON)'
-  save.onclick=()=>download('design.json','application/json',JSON.stringify({
+  save.onclick=()=>saveDesign({
     ...result,nets,basis:m.family?undefined:g.basis(m),surface:name,symmetry,periods,
     overlay:m.tiles?g.tiles.copiesIn(g.tileGroup(m,nets[1]),nets[1].outline,nets[0].outline):undefined
-  },null,2))
+  })
   $('metrics').append(save)
 }
 function draw() {
@@ -777,18 +787,42 @@ function useTargets(next,n) {
   inputs()
   registration=null
 }
+function restoreDesign(saved,view={}) {
+  resetEdits()
+  const {search,targets,inactiveTarget}=saved
+  $('family').value=search.family
+  $('bends').value=bendLimits.indexOf(search.bends)
+  $('weight').value=Math.round(100*(1-search.weight))
+  $('clear').checked=search.clear
+  if (search.family==='custom') {
+    $('angleA').value=search.angles[0]
+    $('angleB').value=search.angles[1]
+  }
+  $('weight').oninput()
+  $('bends').oninput()
+  useTargets(targets.length===1 ? [targets[0],inactiveTarget || preset('Triangle')] : targets.slice(),targets.length)
+  setMode('pair')
+  finish(saved)
+  if (view.side===0 || view.side===1) {
+    side=view.side
+    select('which',side)
+  }
+  if (Number.isInteger(view.open) && result.checks[view.open]) {
+    $('open').value=view.open
+    motionStatus()
+  }
+  if (view.mode!=='pair' && [...$('modes').children].some(b=>!b.hidden && b.dataset.value===view.mode)) {
+    setMode(view.mode)
+    stop()
+  }
+  if (Number.isFinite(view.time)) $('time').value=view.time
+  draw()
+}
 $('lift').onclick=()=>{
   if (beforeLift) {
     const saved=beforeLift
     beforeLift=null
-    resetEdits()
-    for (const key of ['family','bends','weight']) $(key).value=saved[key]
-    $('clear').checked=saved.clear
-    $('weight').oninput()
-    $('bends').oninput()
-    useTargets(saved.shapes,saved.count)
-    setMode('pair')
-    finish(saved.result)
+    restoreDesign(saved)
     return
   }
   showProgress(0)
@@ -801,8 +835,7 @@ function finishLift(lifted) {
     $('liftNote').textContent='No exact noncrossing pair found for this double cover. Try Spool ↔ Bow in Examples.'
     return
   }
-  beforeLift={...snapshot(),family:$('family').value,bends:$('bends').value,
-    weight:$('weight').value,clear:$('clear').checked}
+  beforeLift=result
   resetEdits()
   $('family').value='envelope'
   $('bends').value=-1
@@ -1075,6 +1108,47 @@ function showGuide(credits) {
 }
 $('help').onclick=()=>showGuide(false)
 $('showCredits').onclick=()=>showGuide(true)
+function saveDesign(coordinates) {
+  const view={mode,side,open:+$('open').value,time:+$('time').value}
+  const file={...coordinates,...designs.write(result,beforeLift,view)}
+  const name=coordinates ? 'design' : result.targets.map(t=>t.name).join('-').toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+  download((name || 'design')+'.json','application/json',JSON.stringify(file,null,2))
+}
+let fileNotice
+function fileMessage(message,warning=false) {
+  const el=$('fileStatus')
+  clearTimeout(fileNotice)
+  el.querySelector('span').textContent=message
+  el.classList.toggle('warning',warning)
+  el.hidden=false
+  if (!warning) fileNotice=setTimeout(()=>el.hidden=true,5000)
+}
+$('fileStatus').querySelector('button').onclick=()=>$('fileStatus').hidden=true
+$('saveDesign').onclick=()=>saveDesign()
+$('loadDesign').onclick=()=>$('designFile').click()
+$('designFile').onchange=async()=>{
+  const file=$('designFile').files[0]
+  if (!file) return
+  $('designFile').value=''
+  let saved
+  try {
+    const data=JSON.parse(await file.text())
+    saved=designs.read(data)
+    // Only restore links from the built-in bibliography.
+    saved.result.source=examples.find(e=>e.fit.source && e.fit.source.url===data.source?.url)?.fit.source
+  } catch (error) {
+    const reason=error.constructor===Error ? error.message : 'Choose a valid HingeLab JSON file.'
+    fileMessage('Could not load design. '+reason,true)
+    return
+  }
+  worker?.terminate()
+  worker=null
+  beforeLift=saved.beforeLift
+  restoreDesign(saved.result,saved.view || {})
+  fileMessage(saved.legacy ? 'Loaded geometry and targets. This older file lacked search settings, so defaults were used.' :
+    'Loaded design and search settings.')
+}
 $('export').onclick=()=>{
   const svg=$('drawing').cloneNode(true)
   svg.querySelectorAll('.handles').forEach(el=>el.remove())
