@@ -128,14 +128,15 @@ function changed() {
   setMode('pair')
   search()
 }
+const bendLimits=[0,1,2,3,4,5,6,7,8,12,16,24,32,48]
 function options() {
   return {polygons:shapes.slice(0,count).map(s=>s.poly),weight:1-$('weight').value/100,
-    bends:+$('bends').value,family:$('family').value,clear:$('clear').checked}
+    bends:bendLimits[$('bends').value]??null,family:$('family').value,clear:$('clear').checked}
 }
 function showProgress(progress) {
   const busy=progress!=null
   const label=busy ? `Optimizing… ${Math.round(progress*100)}%` :
-    result.model.trees.some(t=>t.arms) ? 'Refit shapes' : 'Optimize shapes'
+    'Optimize shapes'
   $('manual').hidden=busy || mode!=='pair'
   $('adopt').hidden=busy || !result.manual || result.adopted
   $('solve').disabled=busy
@@ -145,6 +146,11 @@ function showProgress(progress) {
   $('stage').setAttribute('aria-busy',busy)
 }
 function finish(r) {
+  if (r.method==='previous' && result.targets.length===count &&
+      result.targets.every((t,i)=>t===shapes[i])) {
+    r.source=result.source
+    r.checks=result.checks
+  }
   result=r
   result.targets=shapes.slice(0,count)
   nets=g.develop(g.construct(r.model),r.model)
@@ -156,16 +162,21 @@ function finish(r) {
   showProgress(null)
   $('credit').hidden=!r.source
   $('message').textContent=r.tries ? `${r.tries.toLocaleString()} candidates tested · ${pct(r.loss)} RMS error` : ''
+  if (r.method==='previous') $('message').textContent='Current design retained · '+pct(r.loss)+' RMS error'
+  if (r.method==='refined') $('message').textContent='Current design refined · '+pct(r.loss)+' RMS error'
+  if (r.method==='boundary') $('message').textContent='Cuts recovered from outlines · '+pct(r.loss)+' RMS error'
   if (r.manual) $('message').textContent=`Manual edit · ${pct(r.loss)} RMS error · ${r.checks.filter(c=>c.clear).length} clear openings`
   draw()
 }
-const workerURL=URL.createObjectURL(new Blob([Geometry.toString(), '\n',MotionCheck.toString(), '\n',Solver.toString(),
-  '\nonmessage=e=>postMessage(Solver(Geometry()).solve(e.data,p=>postMessage(p)))'],{type:'text/javascript'}))
-function search(refine=false) {
+const workerURL=URL.createObjectURL(new Blob([
+  [Geometry,MotionCheck,Recognize,Solver].map(fn=>fn.toString()).join('\n'),
+  '\nonmessage=e=>postMessage(Solver(Geometry()).solve(e.data,p=>postMessage(p)))'
+],{type:'text/javascript'}))
+function search() {
   worker?.terminate()
   resetEdits()
   const opt=options()
-  if (refine) opt.previous=result.model
+  opt.previous=result.model
   $('credit').hidden=true
   showProgress(0)
   $('message').textContent='Searching for a compatible pair…'
@@ -179,8 +190,9 @@ function search(refine=false) {
 }
 group('count',v=>{ count=+v; changed() })
 $('bends').oninput=()=>{
-  const n=+$('bends').value
-  $('bendCount').value=n===0?'Straight':n===1?'1 bend':`${n} bends`
+  const n=bendLimits[$('bends').value]
+  $('bendCount').value=n==null?'Auto':n===0?'Straight':n===1?'1 bend':`Up to ${n}`
+  $('bends').setAttribute('aria-valuetext',$('bendCount').value)
 }
 $('bends').onchange=changed
 $('family').onchange=changed
@@ -190,14 +202,14 @@ $('weight').oninput=()=>{
   $('balance').textContent=w===50?'Equal':w<50?`${100-w}% A`:`${w}% B`
 }
 $('weight').onchange=changed
-$('solve').onclick=()=>search(true)
+$('solve').onclick=search
 function loadExample({names,fit}) {
   worker?.terminate()
   resetEdits()
   shapes=names.map(preset)
   count=2
   select('count',2)
-  $('bends').value=fit.source ? 4 : 0
+  $('bends').value=-1
   $('bends').oninput()
   $('family').value='auto'
   $('clear').checked=false
@@ -464,7 +476,7 @@ function draw() {
   const svg=$('drawing')
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
   svg.setAttribute('aria-label',`${result.targets[0].name} to ${result.targets[1]?.name || 'generated partner'} · ${mode}`)
-  const diagram=({pair,motion:motionView,unfold:unfoldingView,tiling})[mode](w,h)
+  const diagram=({pair,hinging:motionView,unfold:unfoldingView,tiling})[mode](w,h)
   svg.innerHTML=`<g transform="translate(${pan.join(' ')})">${diagram}</g>`
   $('scale').textContent=Math.round(100*zoom)+'%'
 }
@@ -481,7 +493,7 @@ function togglePlay(delay=0) {
   playing=true
   $('play').innerHTML=icon('pause')
   $('play').setAttribute('aria-label','Pause')
-  if (mode==='motion' && +$('time').value===1000) $('time').value=0
+  if (mode==='hinging' && +$('time').value===1000) $('time').value=0
   const initial=+$('time').value
   if (initial===0) direction=1
   if (initial===1000) direction=-1
@@ -504,12 +516,12 @@ function setMode(v) {
   direction=1
   const unfolding=mode==='unfold'
   select('modes',mode)
-  $('motionPanel').hidden=mode!=='motion' && !unfolding
+  $('motionPanel').hidden=mode!=='hinging' && !unfolding
   $('open').hidden=$('check').hidden=unfolding
   $('reverse').hidden=$('unfoldHint').hidden=$('foldOption').hidden=!unfolding
   $('from').textContent=unfolding?'Folded':'A'
   $('to').textContent=unfolding?'Flat':'B'
-  $('time').setAttribute('aria-label',unfolding?'Unfolding position':'Motion position')
+  $('time').setAttribute('aria-label',unfolding?'Unfolding position':'Hinging position')
   $('tilePanel').hidden=mode!=='tiling'
   $('time').value=0
   $('showFrame').disabled=$('showTarget').disabled=mode!=='pair'

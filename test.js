@@ -4,6 +4,7 @@ const g=require('./geometry.js')()
 const solver=require('./solver.js')(g)
 const motion=require('./motion.js')(g)
 const unfold=require('./unfold.js')(g)
+const manual=require('./manual.js')(g)
 const square=[[0,0],[1,0],[1,1],[0,1]]
 const triangle=[[0,0],[1,0],[.5,-Math.sqrt(3)/2]]
 const fish=[[0,0],[.85,.57],[1.8,.04],[2.75,.38],[3,.82],[2.45,1.36],[1.63,1.49],[.85,1],[0,1.57],[.23,.78]]
@@ -120,13 +121,14 @@ test('both surface families, nonconvex targets, bends, and tiling coverage',()=>
     assert.ok(refined.loss<=r.loss)
   }
 })
-test('eight bends per branch keep both nets compatible',()=>{
-  const {model}=solver.solve({polygons:[fish],bends:8})
+test('a larger bend budget refines the arms and spine',()=>{
+  const bends=12
+  const {model}=solver.solve({polygons:[fish],bends})
   const [A,B]=verify(model)
   verifyUnfolding(model)
   for (const [i,net] of [A,B].entries()) {
     const spine=model.splits[1-i] ? 1 : 0
-    assert.equal(net.edges.length,4*9+spine)
+    assert.equal(net.edges.length,(4+spine)*(bends+1))
   }
 })
 
@@ -195,9 +197,78 @@ test('animal reconstructions close, tile and unfold from the same surface',()=>{
     const fit=solver.evaluate(model,charts,solver.targets(polygons),.5,true)
     assert.ok(fit.loss<1e-18)
     const refit=solver.solve({polygons,previous:model})
-    assert.ok(refit.model.trees.every(Array.isArray))
+    assert.equal(refit.method,'previous')
+    assert.deepEqual(refit.model,model)
+    assert.equal(refit.loss,0)
     verify(refit.model)
   }
+})
+// Remove all straight-through vertices, including hinge markings, and
+// give each target an independent pose, scale, winding and starting point.
+function unmarked(model) {
+  return g.develop(g.construct(model),model).map(({outline},i)=>{
+    const p=outline.filter((v,j)=>Math.abs(area([outline.at(j-1),v,outline[(j+1)%outline.length]]))>1e-10)
+    if (i) p.reverse()
+    return p.slice(3).concat(p.slice(0,3)).map(q=>add([7,-4],g.rotate(mul(q,i?5:.3),i?1.2:-.7)))
+  })
+}
+test('infer hinges and trees from the animal outlines alone in both orders',()=>{
+  for (const {model} of require('./examples.js')(g)) {
+    const pair=unmarked(model)
+    for (const polygons of [pair,pair.slice().reverse()]) {
+      const r=solver.solve({polygons})
+      assert.equal(r.method,'boundary')
+      assert.ok(r.fits.every(f=>f.matched))
+      assert.equal(r.loss,0)
+      verifyTiling(r.model)
+      verifyUnfolding(r.model)
+    }
+  }
+})
+test('recover a new design with unequal arms, a bent spine and large shear',()=>{
+  const model=manual.expand({...g.seed(1,2),logWidth:.1,shear:1.65})
+  model.trees[0].arms[0].push([.24,.16])
+  model.trees[0].spine.splice(1,0,[.48,.5])
+  model.trees[1].arms[0].push([.16,.26])
+  // Add unrelated subdivisions on each side of the half-turn pairs.
+  const polygons=unmarked(model).map(poly=>poly.flatMap((p,i)=>
+    [p,add(mul(p,.8),mul(poly[(i+1)%poly.length],.2))]))
+  const r=solver.solve({polygons,bends:1})
+  assert.equal(r.method,'boundary')
+  assert.equal(r.loss,0)
+  verifyTiling(r.model)
+  verifyUnfolding(r.model)
+})
+test('route a partner tree inside a single seahorse',()=>{
+  const {model}=require('./examples.js')(g)[1]
+  const r=solver.solve({polygons:[unmarked(model)[0]]})
+  assert.equal(r.method,'boundary')
+  assert.equal(r.loss,0)
+  verifyTiling(r.model)
+  verifyUnfolding(r.model)
+})
+test('refine detailed cuts after a target edit without changing the original',()=>{
+  const {model}=require('./examples.js')(g)[1]
+  const copy=structuredClone(model)
+  const charts=g.construct(model)
+  const polygons=g.develop(charts,model).map(n=>n.outline)
+  polygons[0][5][1]+=.01
+  const before=solver.evaluate(model,charts,solver.targets(polygons),.5,true)
+  const r=solver.solve({polygons,previous:model})
+  assert.equal(r.method,'refined')
+  assert.ok(r.loss<before.loss)
+  assert.deepEqual(model,copy)
+  verify(r.model)
+})
+test('a previous or recognized design must satisfy new constraints',()=>{
+  const {model}=require('./examples.js')(g)[1]
+  const polygons=unmarked(model)
+  const solve=options=>solver.solve({polygons,previous:model,...options}).model
+  const straight=solve({bends:0})
+  assert.ok(verify(straight).every((n,i)=>n.edges.length===(straight.splits[1-i]?5:4)))
+  assert.equal(g.surface(solve({family:'envelope'})),'Rectangle envelope')
+  const [a]=verify(solve({clear:true}))
+  assert.ok([0,1,2,3].some(i=>motion.check(a,i).clear))
 })
 test('screened fitting retains a usable opening for each family',()=>{
   for (const family of ['auto','envelope','tetra']) {
@@ -208,7 +279,6 @@ test('screened fitting retains a usable opening for each family',()=>{
   }
 })
 
-const manual=require('./manual.js')(g)
 test('dragging either a cut or its rim copy updates the same shared point',()=>{
   for (const source of [g.dudeney(),g.seed(1,2),...require('./examples.js')(g).map(e=>e.model)]) {
     const model=manual.expand(source)

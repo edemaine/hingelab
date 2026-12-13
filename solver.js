@@ -1,5 +1,6 @@
 function Solver(g) {
   const {norm,sub,mul,dot}=g
+  const recognize=Recognize(g)
   const N=64
   // Sample the boundary at equal arclength. Keep the unit tangents for
   // continuous phase refinement, including on short edges.
@@ -42,6 +43,10 @@ function Solver(g) {
   // the best cyclic shift, then refine the phase with a tangent step after
   // projecting away infinitesimal rotation and translation.
   function fit(poly,target,precise=false) {
+    if (precise) {
+      const match=recognize.align(poly,target.corners)
+      if (match) return match
+    }
     const {sample,length}=sampler(poly)
     const {x:X,y:Y}=target
     let {x,y}=sample(0), best=-1,index=0
@@ -81,7 +86,10 @@ function Solver(g) {
     }
   }
   function targets(polygons) {
-    return polygons.map(p=>sampler(g.normalized(p)).sample(0))
+    return polygons.map(p=>{
+      const poly=g.normalized(p)
+      return {...sampler(poly).sample(0),poly,corners:recognize.corners(poly)}
+    })
   }
   function evaluate(model,charts,refs,weight,precise=false) {
     const nets=g.develop(charts,model)
@@ -109,47 +117,139 @@ function Solver(g) {
     }
     return choices
   }
-  function solve({polygons,bends=0,weight=.5,family='auto',previous,clear=false},progress=()=>{}) {
-    // A traced example can bend along the spine and has no fixed-length
-    // parameter vector. Refit its target outlines from the usual seeds.
-    if (previous && !previous.trees.every(Array.isArray)) previous=undefined
+  // Subdivide each edge independently, preserving every existing corner.
+  // Split the longest segment first on a path that already has bends.
+  function expand(m,n) {
+    function divide(path) {
+      if (path.length===1) return path
+      if (path.length===2) {
+        const [a,b]=path
+        return [a,...Array.from({length:n},(_,j)=>g.add(a,mul(sub(b,a),(j+1)/(n+1)))),b]
+      }
+      while (path.length<n+2) {
+        let k=1
+        for (let j=2;j<path.length;j++)
+          if (norm(sub(path[j],path[j-1]))>norm(sub(path[k],path[k-1]))) k=j
+        path.splice(k,0,mul(g.add(path[k-1],path[k]),.5))
+      }
+      return path
+    }
+    return {...m,trees:m.trees.map((t,i)=>{
+      const {arms,spine}=g.tree(t,m.splits[i])
+      return {arms:arms.map(path=>divide(path).slice(1,-1)),spine:divide(spine.slice())}
+    })}
+  }
+
+  function solve({polygons,bends=null,weight=.5,family='auto',previous,clear=false},progress=()=>{}) {
     const refs=targets(polygons)
-    let tries=0
+    const screen=clear && MotionCheck(g)
+    const limit=bends??Infinity, fresh=bends??2
+    let tries=0,best
+    const withinLimit=m=>m.trees.every(t=>t.arms ?
+      t.arms.every(a=>a.length<=limit) && t.spine.length<=limit+2 : t.length<=4+8*limit)
+    const allowed=m=>family==='auto' || (g.surface(m)==='Rectangle envelope')===(family==='envelope')
+    function consider(m,method='search') {
+      if (!withinLimit(m) || !allowed(m)) return
+      tries++
+      const charts=g.construct(m)
+      if (!charts) return
+      const r=evaluate(m,charts,refs,weight,true)
+      if (best && r.loss>=best.loss) return
+      if (screen) {
+        const a=g.develop(charts,m)[0]
+        if (![0,1,2,3].some(i=>screen.check(a,i).clear)) return
+      }
+      best={...r,method}
+    }
+    const matched=()=>best?.fits.every(f=>f.matched)
+    const done=()=>{ progress(1); return {...best,tries} }
+    if (previous && withinLimit(previous)) {
+      consider(previous,'previous')
+      if (matched()) return done()
+    }
+
+    // Try compatible markings of independently reconstructed outlines.
+    // One target leaves the second tree free, so try simple partners first.
+    const [left,right]=refs.map((ref,i)=>recognize.infer(ref.poly,i))
+    for (const a of left) {
+      const tryPair=b=>{
+        const model={logWidth:a.logWidth,shear:a.shear,
+          splits:[a.split,b.split],trees:[a.tree,b.tree]}
+        consider(model,'boundary')
+      }
+      if (right) {
+        for (const b of right) {
+          if (Math.abs(a.logWidth-b.logWidth)>1e-6 || Math.abs(a.shear-b.shear)>1e-6) continue
+          tryPair(b)
+          if (matched()) return done()
+        }
+      } else {
+        for (let split=0;split<3;split++) {
+          tryPair({split,tree:g.seed(0,split).trees[1]})
+          if (matched()) return done()
+        }
+        const partner=recognize.partner(a)
+        if (partner) tryPair(partner)
+        if (matched()) return done()
+      }
+    }
+    progress(.05)
+
     function score(m,charts) {
       tries++
-      if (Math.abs(m.logWidth)>.85 || Math.abs(m.shear)>1.1) return Infinity
-      if (family==='tetra' && g.surface(m)!=='Tetramonohedron') return Infinity
+      if (Math.abs(m.logWidth)>.85 || Math.abs(m.shear)>2) return Infinity
+      if (!allowed(m)) return Infinity
       charts=charts || g.construct(m)
       return charts ? evaluate(m,charts,refs,weight).loss : Infinity
     }
-    function optimize(start,steps) {
+    function optimize(start,steps,report) {
       const model=structuredClone(start)
-      let charts=g.construct(model), loss=score(model,charts)
+      let charts=g.construct(model),loss=score(model,charts)
+      if (!charts || loss<1e-17) return {model,loss}
       const vars=[[model,'logWidth']]
       if (family!=='envelope') vars.push([model,'shear'])
-      refs.forEach((_,i)=>model.trees[i].forEach((v,k)=>{
-        if (k<2 || k>=4 || model.splits[i]) vars.push([model.trees[i],k])
-      }))
+      refs.forEach((_,i)=>{
+        const tree=model.trees[i]
+        if (tree.arms) {
+          for (const p of tree.spine.concat(...tree.arms)) vars.push([p,0],[p,1])
+        } else {
+          tree.forEach((_,k)=>{
+            if (k<2 || k>=4 || model.splits[i]) vars.push([tree,k])
+          })
+        }
+      })
+      let completed=0
       for (const step of steps) {
-        let improved=false
         for (const [obj,key] of vars) {
+          if (report && ++completed%32===0) report(completed/(vars.length*steps.length))
           const old=obj[key]
           let value=old
           for (const d of [-step,step]) {
             obj[key]=old+d
             const test=score(model,obj===model ? charts : null)
-            if (test<loss-1e-16) { loss=test; value=obj[key]; improved=true }
+            if (test<loss-1e-16) { loss=test; value=obj[key] }
           }
           obj[key]=value
           if (value!==old && obj!==model) charts=g.construct(model)
         }
-        if (!improved && loss<1e-17) break
+        if (loss<1e-17) break
       }
       return {model,loss}
     }
+
+    // Keep the incumbent unmodified. Give detailed designs a separate
+    // refinement pass so they cannot be dropped by the coarse ranking.
+    if (previous && withinLimit(previous) && allowed(previous)) {
+      const m=expand(previous,0)
+      const count=m.trees.reduce((n,t)=>n+t.spine.length+t.arms.flat().length,0)
+      const steps=count>80 ? [.006,.001,.0002] : [.04,.015,.005,.002,.0005,.0001]
+      const r=optimize(m,steps,t=>progress(.05+.15*t))
+      consider(r.model,'refined')
+    }
+    progress(.2)
     const starts=[g.dudeney(),g.swap(g.dudeney())]
     for (let a=0;a<3;a++) for (let b=0;b<3;b++) starts.push(g.seed(a,b))
-    const qa=quadrilateral(polygons[0],0), qb=quadrilateral(polygons[1],1)
+    const qa=quadrilateral(polygons[0],0),qb=quadrilateral(polygons[1],1)
     for (const a of qa.length ? qa : [null]) for (const b of qb.length ? qb : [null]) {
       for (const basis of [a,b]) if (basis) {
         const m=g.seed(0,0)
@@ -157,36 +257,18 @@ function Solver(g) {
         m.shear=basis.shear
         if (a) m.trees[0]=a.hub
         if (b) m.trees[1]=b.hub
-        if (Math.abs(m.logWidth)<=.85 && Math.abs(m.shear)<=1.1 && g.construct(m)) starts.push(m)
+        if (Math.abs(m.logWidth)<=.85 && Math.abs(m.shear)<=2 && g.construct(m)) starts.push(m)
       }
     }
-    if (previous) starts.push(previous)
-    // First search with straight branches, then add independent bend offsets
-    // on the best starts. Retain the incumbent on subsequent runs.
     const pool=[]
     for (const m of starts) {
       if (family==='envelope') m.shear=0
       if (family==='tetra' && g.surface(m)!=='Tetramonohedron') m.shear=.12
       pool.push(optimize(m,[.18,.12,.08,.05,.03,.02,.01]))
-      progress(pool.length/(starts.length*2))
+      progress(.2+.25*pool.length/starts.length)
     }
     pool.sort((a,b)=>a.loss-b.loss)
     const finalists=pool.slice(0,4)
-    if (previous) finalists.push({model:previous})
-    let best
-    const screen=clear && MotionCheck(g)
-    function consider(m) {
-      const charts=g.construct(m)
-      if (!charts || (family==='tetra' && g.surface(m)!=='Tetramonohedron')) return
-      const r=evaluate(m,charts,refs,weight,true)
-      if (best && r.loss>=best.loss) return
-      if (screen) {
-        const a=g.develop(charts,m)[0]
-        if (![0,1,2,3].some(i=>screen.check(a,i).clear)) return
-      }
-      best=r
-    }
-    if (previous) consider(previous)
     if (screen) {
       const fallback=g.seed(0,0)
       if (family==='tetra') fallback.shear=.12
@@ -194,28 +276,44 @@ function Solver(g) {
       consider(starts[0])
       consider(starts[1])
     }
+    // Refine several inexpensive candidates before spending more work on
+    // very dense cuts. The simple seed has the same subdivision for blending.
+    const n=Math.min(fresh,8)
+    let leader
+    const span=fresh>n ? .35 : .55
     finalists.forEach(({model},i)=>{
-      for (const p of model.trees) while (p.length<4+8*bends) p.push(0)
-      const {model:m}=optimize(model,[.085,.055,.04,.03,.025,.02,.015,.01,.01,.007,.005,.003,.002,.001,.0005,.0002,.0001])
+      const start=n ? expand(model,n) : model
+      const r=optimize(start,[.085,.055,.04,.03,.025,.02,.015,.01,.01,.007,.005,.003,.002,.001,.0005,.0002,.0001],
+        t=>progress(.45+span*(i+t)/finalists.length))
+      const m=r.model
+      if (!leader || r.loss<leader.loss) leader=r
       consider(m)
-      // Back off toward a regular tree pair. Interpolation need not be
-      // feasible or monotone in error, so check each candidate afresh.
       if (screen && best?.model!==m) {
-        const base=g.seed(...m.splits)
-        if (family==='tetra') base.shear=.12
+        const seed=g.seed(...m.splits)
+        if (family==='tetra') seed.shear=.12
+        const base=n ? expand(seed,n) : seed
         for (const t of [.95,.85,.7,.55,.4,.25,.1,0]) {
           const blend=(x,y)=>t*x+(1-t)*y
+          const mix=(p,q)=>p.map((x,j)=>Array.isArray(x) ? mix(x,q[j]) : blend(x,q[j]))
           consider({splits:m.splits,logWidth:t*m.logWidth,shear:blend(m.shear,base.shear),
-            trees:m.trees.map((p,k)=>p.map((x,j)=>blend(x,base.trees[k][j]||0)))})
+            trees:m.trees.map((p,k)=>{
+              const q=base.trees[k]
+              return n ? {arms:mix(p.arms,q.arms),spine:mix(p.spine,q.spine)} : mix(p,q)
+            })})
         }
       }
-      progress(.5+.5*(i+1)/finalists.length)
+      progress(.45+span*(i+1)/finalists.length)
     })
-    return {...best,tries}
+    if (fresh>n) {
+      const m=expand(leader.model,fresh)
+      consider(optimize(m,[.004,.001,.0002],t=>progress(.8+.2*t)).model)
+    }
+    return done()
   }
   return {solve,evaluate,targets}
 }
 if (typeof module!=='undefined') {
+  var Recognize=require('./recognize.js')
   var MotionCheck=require('./motion.js')
   module.exports=Solver
 }

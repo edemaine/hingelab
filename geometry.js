@@ -35,6 +35,19 @@ function Geometry() {
     return !separates(a,b,c,d) && !separates(c,d,a,b)
   }
   function embedded(edges) {
+    // Detailed cut trees have hundreds of short segments. Sweep in x to
+    // avoid testing every pair on every coordinate descent step.
+    if (edges.length>80) {
+      const sorted=edges.map(([a,b])=>({a,b,min:Math.min(a[0],b[0]),max:Math.max(a[0],b[0])}))
+      sorted.sort((e,f)=>e.min-f.min)
+      for (let i=0;i<sorted.length;i++) {
+        const {a,b,max}=sorted[i]
+        if (norm(sub(a,b))<1e-5) return false
+        for (let j=i+1;j<sorted.length && sorted[j].min<=max+eps;j++)
+          if (conflict(a,b,sorted[j].a,sorted[j].b)) return false
+      }
+      return true
+    }
     for (let i=0;i<edges.length;i++) {
       const [a,b]=edges[i]
       if (norm(sub(a,b))<1e-5) return false
@@ -44,6 +57,31 @@ function Geometry() {
   }
   const loop = polygon => polygon.map((p,i)=>[p,polygon[(i+1)%polygon.length]])
   const simple = polygon => polygon.length>=3 && embedded(loop(polygon))
+  function triangulate(poly,keepFlat=false) {
+    const tol=1e-10
+    const p=poly.slice(),triangles=[]
+    while (p.length>3) {
+      const n=p.length
+      let ear=false
+      for (let i=0;i<n;i++) {
+        const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n]
+        const area=orient(a,b,c)
+        if (area< -tol || keepFlat && area<=tol) continue
+        if (area>tol) {
+          if (p.some(q=>q!==a && q!==b && q!==c &&
+              orient(a,b,q)>=-tol && orient(b,c,q)>=-tol && orient(c,a,q)>=-tol)) continue
+          triangles.push([a,b,c])
+        }
+        p.splice(i,1)
+        ear=true
+        break
+      }
+      if (!ear) return null
+    }
+    if (orient(...p)>tol) triangles.push(p)
+    return triangles
+  }
+
   function normalized(p) {
     const c=mul(p.reduce(add),1/p.length)
     const s=Math.sqrt(2/Math.abs(area(p)))
@@ -57,9 +95,9 @@ function Geometry() {
     const h=H[i], s=i%2 ? -1 : 1
     return [h[0]+s*(p[0]-h[0]), h[1]-s*(p[1]-h[1])]
   }
-  // A tree is stored in the chart where it is INTERNAL. The optimizer
-  // uses equally many bend offsets on each leaf edge. Digitized examples
-  // can instead supply independent polylines for each arm and the spine.
+  // A tree is stored in the chart where it is INTERNAL. Numeric seeds
+  // use offsets from straight arms. Explicit trees allow independent
+  // polylines for each arm and the spine.
   function tree(params,split) {
     const a=params.arms ? params.spine[0] : params.slice(0,2)
     const b=params.arms ? params.spine.at(-1) : params.slice(2,4)
@@ -161,7 +199,7 @@ function Geometry() {
     }
     return {pieces,joints}
   }
-  return {add,sub,mul,dot,norm,rotate,area,normalized,simple,tree,transfer,construct,basis,
+  return {add,sub,mul,dot,norm,rotate,area,normalized,simple,triangulate,tree,transfer,construct,basis,
     develop,reduced,surface,dudeney,seed,swap,motion}
 }
 if (typeof module!=='undefined') module.exports=Geometry

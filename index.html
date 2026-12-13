@@ -50,7 +50,7 @@
       </div>
       <div id="inputs"></div>
       <button class="outline" id="adopt" hidden>Use both as targets</button>
-      <p id="credit" hidden><a target="_blank" rel="noopener"></a><br>Changing a target or optimizing refits these outlines with the bend limit below.</p>
+      <p id="credit" hidden><a target="_blank" rel="noopener"></a></p>
       <p id="singleNote" hidden>Only A is fitted. B is a compatible partner generated from the same surface.</p>
     </section>
     <section>
@@ -61,9 +61,9 @@
         <option value="envelope">Rectangle envelope</option>
         <option value="tetra">Tetramonohedron</option>
       </select><i data-icon="down"></i></div>
-      <div class="row"><label for="bends">Bends per branch</label><output id="bendCount" for="bends">Straight</output></div>
-      <input id="bends" type="range" min="0" max="8" value="0" step="1">
-      <div class="row ends" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+      <div class="row"><label for="bends">Bends per edge</label><output id="bendCount" for="bends">Auto</output></div>
+      <input id="bends" type="range" min="-1" max="13" value="-1" step="1">
+      <div class="row ends" aria-hidden="true"><span>Auto</span><span>48</span></div>
       <div id="priority">
         <div class="row"><label for="weight">Fit priority</label><output id="balance">Equal</output></div>
         <input id="weight" type="range" min="5" max="95" value="50" step="5">
@@ -78,7 +78,7 @@
     <div class="toolbar">
       <nav id="modes" class="floating">
         <button class="active" data-value="pair"><i data-icon="pair"></i>Dissection</button>
-        <button data-value="motion"><i data-icon="play"></i>Motion</button>
+        <button data-value="hinging"><i data-icon="play"></i>Hinging</button>
         <button data-value="unfold"><i data-icon="surface"></i>Unfolding</button>
         <button data-value="tiling"><i data-icon="tiles"></i>Tiling</button>
       </nav>
@@ -110,7 +110,7 @@
     <div id="motionPanel" class="floating" hidden>
       <div class="row">
         <button class="round" id="play" aria-label="Play"><i data-icon="play"></i></button>
-        <b id="from">A</b><input aria-label="Motion position" type="range" id="time" step="any" value="0" min="0" max="1000"><b id="to">B</b>
+        <b id="from">A</b><input aria-label="Hinging position" type="range" id="time" step="any" value="0" min="0" max="1000"><b id="to">B</b>
         <select id="open" aria-label="Hinge to open">
           <option value="0">Open hinge 1</option><option value="1">Open hinge 2</option>
           <option value="2">Open hinge 3</option><option value="3">Open hinge 4</option>
@@ -169,7 +169,8 @@
   <p>Jin Akiyama, Erik D. Demaine and Stefan Langerman <a href="https://arxiv.org/abs/1803.01172" target="_blank" rel="noopener">proved that two polygons admit a reversible hinged dissection</a> exactly when they are noncrossing nets of one polyhedron. HingeLab searches for such nets on convex surfaces.</p>
   <h3>Fit the outlines</h3>
   <p>HingeLab adjusts the hinge parallelogram and both cut trees to fit your targets. <b>Automatic</b> searches rectangle envelopes and tetramonohedra. The search runs locally when a target changes. It explores four-piece designs and can miss the best fit. Run it again to refine the result.</p>
-  <p>Each branch from a hinge to a junction can have up to eight bends. Zero keeps the cuts straight. More bends allow finer details and take longer to search. <b>Fit priority</b> weights the two squared errors.</p>
+  <p>HingeLab first checks the current design and looks for matching boundary paths that reveal the hinges and cuts. It keeps a compatible solution unless it finds a better fit. <b>Fit priority</b> weights the two squared errors.</p>
+  <p><b>Auto</b> preserves detailed cuts and tries two bends per edge on new designs. Set a numeric limit to cap bends on each arm and on the spine between junctions. Zero requires straight edges. A lower limit can rule out the original design.</p>
   <h3>Read the result</h3>
   <p>Each error is the RMS distance between 64 corresponding boundary samples after area normalization and rigid alignment, as a percentage of the square root of area. Dashed outlines show the targets. Click the surface name for measurements.</p>
   <p>Drag to pan. Export SVG saves the current diagram. Download the coordinates from the surface panel.</p>
@@ -184,8 +185,8 @@
   <h3>Tile the plane</h3>
   <p>In <b>Tiling</b>, switch between A and B. Both nets have equal area and tile by half-turns and translations. Hide the cuts to see how neighboring outlines fit together.</p>
   <p>Both surface families belong to Jin Akiyama’s classification of <a href="https://doi.org/10.1080/00029890.2007.11920450" target="_blank" rel="noopener">convex tile-makers</a>, polyhedra whose every net tiles the plane. Stefan Langerman and Andrew Winslow <a href="https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf" target="_blank" rel="noopener">extended the classification to closed surfaces</a>.</p>
-  <h3>Try a motion</h3>
-  <p>Motion opens one joint and turns the other three at equal rates. HingeLab tries all four openings and selects a clear one when possible. It checks triangle overlap between animation frames using polynomial roots. This numerical test allows touching and can miss near-degenerate cases. A collision rules out only that particular motion.</p>
+  <h3>Try the hinged motion</h3>
+  <p>The <b>Hinging</b> tab opens one joint and turns the other three at equal rates. HingeLab tries all four openings and selects a clear one when possible. It checks triangle overlap between animation frames using polynomial roots. This numerical test allows touching and can miss near-degenerate cases. A collision rules out only that particular motion.</p>
   <p>Require clear motion filters the finalists and tries intermediate designs between each finalist and a simpler seed. At least one opening must pass the numerical test. This may increase the shape error.</p>
   <h3 id="credits" tabindex="-1">Shape credits</h3>
   <p>HingeLab reconstructs the six animal outlines from the published cuts using straight segments. The geometric presets and Fish sketch are drawn directly in the app.</p>
@@ -194,6 +195,7 @@
 <script src="geometry.js"></script>
 <script src="manual.js"></script>
 <script src="examples.js"></script>
+<script src="recognize.js"></script>
 <script src="solver.js"></script>
 <script src="motion.js"></script>
 <script src="unfold.js"></script>

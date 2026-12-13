@@ -3,33 +3,7 @@
 // are sums of vectors multiplied by z^k, |k| <= 3, z = exp(-i theta).
 function MotionCheck(g) {
   const {sub}=g
-  const cross=(a,b)=>a[0]*b[1]-a[1]*b[0]
-  const turn=(a,b,c)=>cross(sub(b,a),sub(c,a))
   const tol=1e-10
-  function triangulate(poly) {
-    const p=poly.slice(),triangles=[]
-    while (p.length>3) {
-      const n=p.length
-      let ear=false
-      for (let i=0;i<n;i++) {
-        const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n]
-        const area=turn(a,b,c)
-        if (area< -tol) continue
-        if (area>tol) {
-          if (p.some(q=>q!==a && q!==b && q!==c &&
-              turn(a,b,q)>=-tol && turn(b,c,q)>=-tol && turn(c,a,q)>=-tol)) continue
-          triangles.push([a,b,c])
-        }
-        p.splice(i,1)
-        ear=true
-        break
-      }
-      if (!ear) return null
-    }
-    if (turn(...p)>tol) triangles.push(p)
-    return triangles
-  }
-
   // x = tan(theta/2)/(1+tan(theta/2)). With D=(1-x)^2+x^2,
   // D^3 z^k = (1-x-ix)^(3+k) (1-x+ix)^(3-k).
   const powers=[]
@@ -98,7 +72,7 @@ function MotionCheck(g) {
   function check(net,open) {
     const ids=Array.from({length:4},(_,i)=>(open+i)%4)
     const h=ids.map(i=>net.hinges[i])
-    const triangles=ids.map(i=>triangulate(net.pieces[i]))
+    const triangles=ids.map(i=>g.triangulate(net.pieces[i]))
     if (triangles.some(t=>!t)) return {unknown:true}
     const cache=new Map()
     const index=new Map(net.pieces.flat().map((p,i)=>[p,i]))

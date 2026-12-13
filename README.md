@@ -9,12 +9,13 @@ with `node --test test.js` from the repository root using a recent Node version.
 
 Start with Henry E. Dudeney’s square and equilateral triangle.
 Turn on **View → Hinge parallelogram**,
-then try **Motion** with openings 1 and 3. To try inverse design, select Fish sketch
+then try **Hinging** with openings 1 and 3. To try inverse design, select Fish sketch
 for A, leave Triangle for B, and choose two bends. Compare the dashed targets
 with the result before and after selecting **Require clear motion**. Try
 **Unfolding** to see how both nets open from the same surface, and
 **Tiling** on both nets. The pencil opens a polygon editor with coordinate
-input. **Optimize shapes** includes the current solution in a further search.
+input. **Optimize shapes** keeps the current design if it satisfies the settings
+and the search finds no better fit.
 
 **Export SVG** saves the current view. Click the surface name for a JSON
 download with raw coordinates, both cut graphs, piece polygons in chain
@@ -47,9 +48,8 @@ example. Escape cancels the current drag.
 
 Every displayed edit must pass the embedding and area checks in both nets.
 The planar motion check runs on release. Search settings such as **Require
-clear motion** apply to optimization. Manually edited cuts can have unequal
-numbers of bends or a bent spine. In that case **Refit shapes** starts from
-the optimizer's usual seeds with the slider's bend limit.
+clear motion** apply to optimization. Leave **Bends per edge** on **Auto**
+to refine a hand-edited design with unequal bend counts or a bent spine.
 
 ## Examples from the literature
 
@@ -70,10 +70,10 @@ The reconstructions preserve rigid pieces and tile in both configurations.
 All four equal-rate motions show overlap for each animal pair. The geometric
 presets and the separate **Fish sketch** are drawn directly in [studio.js](studio.js).
 
-The traced trees can bend along the spine and have different numbers of
-vertices on each arm. **Refit shapes** starts a new search using the
-reconstructed outlines as targets and the slider's bend limit. Reload the
-pair from **Examples** to recover its detailed cuts.
+To try recovering a dissection from its outlines, load **Seahorse ↔ Weasel**,
+set **Bends per edge** to **Straight**, then return to **Auto**. The straight
+cuts give an approximation. **Auto** recovers the detailed cuts from the
+target coordinates. Leave **Require clear motion** off for this experiment.
 
 ## The inverse problem
 
@@ -136,12 +136,15 @@ In the code, `trees[0]` makes the rim of A and lies inside B.
 
 The choices for a tree without degree-two vertices are a star or two
 trivalent junctions joined by a spine, with either of the two planar
-adjacent pairings. The **Bends per branch** slider allows zero to eight
-independent bends on each leaf arm and keeps the spine straight. Higher
-settings take longer and the local search can find a worse fit. The solver
-tests both outline-plus-tree graphs for intersections or unintended touches
-and requires every piece
-to have positive signed area in chart coordinates (at least 0.025).
+adjacent pairings. Each leaf arm and the spine can bend independently.
+**Bends per edge** defaults to **Auto**, which preserves existing and
+recovered bends and tries two bends per edge on fresh numerical candidates.
+Numeric settings up to 48 cap each arm and spine separately. Lower limits
+can exclude the current solution. Higher limits take longer to search.
+
+The solver tests both outline-plus-tree graphs for intersections or
+unintended touches and requires every piece to have positive signed area
+in chart coordinates (at least 0.025).
 Each piece cycle is then simple. The oriented cycles sum to the outline
 because tree edges cancel in opposite directions. By winding number the
 pieces cover the outline exactly once. This also explains why the
@@ -180,7 +183,8 @@ is acute. Triangulate each lattice parallelogram by the shorter diagonal.
 In the quotient there are four congruent triangles with the six edges of
 a tetrahedron. This gives the tetramonohedron. The rectangle test uses a
 numerical tolerance of 1e−10 on the reduced dot product. The envelope-only
-search fixes s = 0, a restriction on the chosen marked basis.
+numerical search starts with s = 0 and keeps it fixed. Recognition and
+refinement can also use other marked bases of a rectangular lattice.
 
 ### Unfolding in 3D
 
@@ -226,6 +230,30 @@ so each star is embedded inside the other outline. This gives a direct
 test and starting points for more general shapes. The app's size and
 parameter limits can still exclude extremely thin examples.
 
+## Recovering cuts from outlines
+
+Given just the polygon coordinates, [recognize.js](recognize.js) tries to
+invert the construction before starting numerical optimization.
+
+1. Normalize each outline to area 2. Try the midpoint of each straight
+   boundary segment and any marked straight-through vertices as possible
+   hinges. Look for pairs of diagonals with equal midpoint, alternating
+   endpoints in boundary order, and parallelogram area 1.
+2. For each cyclic labeling, map the four boundary arcs into the chart of
+   the internal tree. Follow the two paths from each hinge as long as they
+   coincide. Their common part gives the arm paired by a half-turn. The
+   remaining paths must collapse to one hub or trace the same spine in
+   opposite directions, corresponding to translated copies on the rim.
+3. Match the two marked bases, check both embeddings, and verify every
+   corner of each outline under rigid alignment. For one target, try
+   simple partner trees first. If necessary, triangulate the outline and
+   route the partner through the triangle centers and shared edge midpoints.
+
+This works in either order on all three animal pairs, even with the hinge
+markers removed. It can miss a hinge hidden off-center in a straight
+segment or fail on rounded coordinates. A failed recognition attempt says
+nothing about whether a solution exists.
+
 ## Objective and search
 
 [HingeLab’s solver](solver.js) normalizes each target to area 2.
@@ -246,12 +274,17 @@ can be missed. A displayed zero can also be rounding.
 For each integer cyclic shift the planar Procrustes rotation follows from
 the summed cross and dot products of centered samples. Starting at the
 best shift, the solver takes local phase steps using the boundary tangents
-after removing infinitesimal translation and rotation. It tries all nine
-tree pairs, analytic Dudeney seeds in both orders, and any quadrilateral
-seeds. It performs decreasing-step coordinate search, then adds the allowed
-bend offsets to the leading candidates and refines them. It bounds
-|log w| by 0.85 and |s| by 1.1. This is a heuristic. Neither phase
-optimization nor the search over designs is guaranteed globally optimal.
+after removing infinitesimal translation and rotation.
+
+The solver first checks the current design and then tries boundary
+recognition. A compatible match at every corner ends the search. Otherwise
+the solver refines a copy of the current design, including individual
+bend coordinates. It also tries all nine tree pairs, analytic Dudeney seeds
+in both orders, and any quadrilateral seeds. Decreasing-step coordinate
+search refines the leading candidates with up to eight bends per edge,
+then tries higher requested limits on the leader. Numerical search bounds
+|log w| by 0.85 and |s| by 2. Neither phase optimization nor the search
+over designs is guaranteed globally optimal.
 
 ## Motion as a univariate problem
 
