@@ -185,6 +185,31 @@ test('rigid panels unfold from one solid into both oriented nets',()=>{
   for (const model of [g.dudeney(),g.swap(g.dudeney()),g.seed(0,0),g.seed(2,1),
     {...g.seed(1,2),logWidth:-.56,shear:-1.02}]) verifyUnfolding(model)
 })
+test('turning a closed envelope over exchanges visible and hidden cuts',()=>{
+  const {model}=require('./examples.js')(g)[0]
+  const nets=g.develop(g.construct(model),model)
+  const flip=unfold.spin([1,0,0],Math.PI)
+  for (const net of nets) {
+    const {faces}=unfold.build(model,net).pose(0)
+    const reverse=faces.map(f=>({...f,normal:unfold.rotate(flip,f.normal),
+      ps:f.ps.map(p=>unfold.rotate(flip,p))}))
+    const front=unfold.cutTraces(faces,true),back=unfold.cutTraces(reverse,true)
+    assert.equal(front.visible.length+front.hidden.length,net.outline.length)
+    assert.equal(front.visible.length,back.hidden.length)
+    assert.equal(front.hidden.length,back.visible.length)
+    assert.equal(front.visible.length*front.hidden.length,0)
+  }
+})
+test('trace only the occluded portions of a cut as an unfolding opens',()=>{
+  const cut={ps:[[0,0,0],[10,0,0],[0,-1,0]],normal:[0,0,-1],edges:['cut',null,null]}
+  // The projected panel covers [1,4] and [6,9] but dips behind at x=8.
+  const cover={ps:[[1,-1],[4,-1],[4,1],[6,1],[6,-1],[9,-1],[9,2],[1,2]]
+    .map(([x,y])=>[x,y,8-x]),normal:[1,0,1],edges:[]}
+  const {visible,hidden}=unfold.cutTraces([cut,cover],false)
+  const spans=segments=>segments.map(([a,b])=>[a[0],b[0]])
+  assert.deepEqual(spans(visible),[[0,1],[4,6],[8,10]])
+  assert.deepEqual(spans(hidden),[[1,4],[6,8]])
+})
 test('animal reconstructions close, tile and unfold from the same surface',()=>{
   const examples=require('./examples.js')(g)
   assert.equal(examples.length,3)

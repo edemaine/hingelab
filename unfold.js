@@ -227,6 +227,57 @@ function Unfold(g) {
     same.sort((a,b)=>a.normal[2]-b.normal[2])
     return [...paintOrder(back),...same,...paintOrder(front)]
   }
-  return {build,spin,rotate,paintOrder}
+  // Intersect the projected line p + t*d with a possibly nonconvex panel.
+  // Keep only intervals where the panel is closer to the camera than the cut.
+  function covered(p,d,{ps,normal},ranges) {
+    const nz=normal[2]
+    if (Math.abs(nz)<eps) return
+    const depth=dot(normal,sub(ps[0],p))/nz
+    const slope=dot(normal,d)/nz
+    if (Math.max(depth,depth-slope)<=eps) return
+    const lo=slope<0 ? Math.max(0,depth/slope) : 0
+    const hi=slope>0 ? Math.min(1,depth/slope) : 1
+    const hits=[]
+    let a=sub(ps.at(-1),p),u=det(d,a)
+    for (const q of ps) {
+      const b=sub(q,p),v=det(d,b)
+      if ((u>0)!==(v>0)) hits.push(det(a,b)/(v-u))
+      a=b
+      u=v
+    }
+    hits.sort((x,y)=>x-y)
+    for (let i=0;i<hits.length;i+=2) {
+      const start=Math.max(lo,hits[i]),end=Math.min(hi,hits[i+1])
+      if (end>start+eps) ranges.push([start,end])
+    }
+  }
+
+  function cutTraces(faces,folded) {
+    const visible=[],hidden=[]
+    for (const face of faces) face.edges.forEach((edge,i)=>{
+      if (edge!=='cut') return
+      const p=face.ps[i],q=face.ps[(i+1)%face.ps.length]
+      // At closure the surface is convex. Facing also distinguishes the
+      // two coincident sheets of an envelope, where depth alone cannot.
+      if (folded) {
+        const paths=face.normal[2]<-eps ? hidden : visible
+        paths.push([p,q])
+        return
+      }
+      const d=sub(q,p),ranges=[]
+      for (const other of faces) if (other!==face) covered(p,d,other,ranges)
+      const at=t=>add(p,mul(d,t))
+      let cursor=0
+      for (const [start,end] of ranges.sort((a,b)=>a[0]-b[0])) {
+        if (end<=cursor+eps) continue
+        if (start>cursor+eps) visible.push([at(cursor),at(start)])
+        hidden.push([at(Math.max(cursor,start)),at(end)])
+        cursor=end
+      }
+      if (cursor<1-eps) visible.push([at(cursor),q])
+    })
+    return {visible,hidden}
+  }
+  return {build,spin,rotate,paintOrder,cutTraces}
 }
 if (typeof module!=='undefined') module.exports=Unfold

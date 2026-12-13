@@ -393,12 +393,26 @@ function unfoldingView(w,h) {
         html+=`<path d="M${poly[j]}L${poly[(j+1)%poly.length]}" stroke="${ink}" stroke-width="${width}" stroke-linecap="round" ${style}/>`
       })
     }
-    // At closure a whole cut tree can be on the far side. Trace both
-    // banks through the surface until they begin to separate.
     if (t<.13 && $('showCuts').checked) {
-      const path=faces.flatMap(({ps,edges})=>edges.map((edge,j)=>edge==='cut'
-        ? `M${project(ps[j])}L${project(ps[(j+1)%ps.length])}` : '')).join('')
-      html+=`<g opacity="${Math.min(1,(.13-t)*10)}" stroke-linecap="round"><path d="${path}" stroke="${ink}" stroke-width="${mobile?4:5.5}"/><path d="${path}" stroke="white" stroke-width="${mobile?1.8:2.6}"/></g>`
+      const {visible,hidden}=unfold.cutTraces(faces,t===0)
+      // Keep the dot spacing through bends. At closure both banks trace
+      // the same cut in opposite directions, so draw each segment once.
+      const seen=new Set()
+      let back='',last
+      for (const pair of hidden) {
+        const [a,b]=pair.map(p=>project(p).map(x=>x.toFixed(4)).join(','))
+        const key=a<b ? a+' '+b : b+' '+a
+        if (seen.has(key)) continue
+        seen.add(key)
+        if (last!==a) back+='M'+a
+        back+='L'+b
+        last=b
+      }
+      const front=visible.map(([a,b])=>`M${project(a)}L${project(b)}`).join('')
+      html+=`<g opacity="${Math.min(1,(.13-t)*10)}" stroke-linecap="round" fill="none">`
+      if (back) html+=`<g stroke-dasharray="0 ${mobile?4.5:6}" opacity=".82"><path d="${back}" stroke="${ink}" stroke-width="${mobile?3:4}"/><path d="${back}" stroke="#d1d5db" stroke-width="${mobile?1.5:2}"/></g>`
+      if (front) html+=`<path d="${front}" stroke="${ink}" stroke-width="${mobile?4:5.5}"/><path d="${front}" stroke="white" stroke-width="${mobile?1.8:2.6}"/>`
+      html+='</g>'
     }
     if ($('showJoints').checked) for (const p of joints) {
       if (!faces.some(f=>occludes(f,p))) html+=joint(project(p),mobile?4:6)

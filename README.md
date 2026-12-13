@@ -190,9 +190,10 @@ refinement can also use other marked bases of a rectangular lattice.
 
 The **Unfolding** tab animates two copies of the same surface in sync.
 Scrub from Folded to Flat, reverse playback, or drag to rotate both copies.
-The white paths at closure trace the two cut trees through the surface.
-Each becomes a net boundary. The dashed lines are folds inside the colored
-pieces. Use **View** to hide either overlay. **Fit to view** resets the camera.
+When folded, solid white lines trace visible cuts and gray dots trace
+hidden cuts. Each cut tree becomes a net boundary. Dashed lines mark folds
+inside the colored pieces. Use **View** to hide either overlay.
+**Fit to view** resets the camera.
 
 For a positively oriented reduced basis a,b, set
 `4Z² = a·b`, `4X² = |a|² − a·b`, and `4Y² = |b|² − a·b`.

@@ -118,7 +118,7 @@
         <button class="icon" id="reverse" aria-label="Reverse unfolding" title="Reverse direction" hidden><i data-icon="reverse"></i></button>
       </div>
       <small id="check"></small>
-      <small id="unfoldHint" hidden>Drag to rotate · White lines trace cuts · Dashes show folds</small>
+      <small id="unfoldHint" hidden>Drag to rotate · Dots mark hidden cuts · Dashes mark folds</small>
     </div>
     <div id="tilePanel" class="floating" hidden>
       <div class="row">
@@ -179,7 +179,7 @@
   <p>Choose <b>Edit dissection</b>. Drag a point on a cut or outline to move all its copies. Click an edge to add a bend. Select a bend to remove it. White rings reshape the shared hinge parallelogram around its center. Hold Shift to keep its shear fixed. Drag empty space to pan.</p>
   <p>Both nets must stay simple. Undo and redo work until the next search or example. Done realigns the pair to the targets. Choose <b>Use both as targets</b> to replace the original targets with your edited outlines. Motion checks update after each edit. The search settings apply when you optimize again, which can replace manual cuts.</p>
   <h3>Unfold the common surface</h3>
-  <p>In <b>Unfolding</b>, watch two copies of the same polyhedron open along different cuts. The white lines trace two noncrossing cut trees, one for each net. This construction is called <em>parcel magic</em>. Jin Akiyama, Stefan Langerman and Kiyoko Matsunaga describe it in <a href="https://arxiv.org/abs/1607.00538" target="_blank" rel="noopener">Reversible Nets of Polyhedra</a>.</p>
+  <p>In <b>Unfolding</b>, watch two copies of the same polyhedron open along different cuts. Each net has its own cut tree. Solid white lines mark visible cuts and gray dots trace hidden cuts. The two trees do not cross. This construction is called <em>parcel magic</em>. Jin Akiyama, Stefan Langerman and Kiyoko Matsunaga describe it in <a href="https://arxiv.org/abs/1607.00538" target="_blank" rel="noopener">Reversible Nets of Polyhedra</a>.</p>
   <p>Try the lobster and fish to see the special case of a flat, doubly covered rectangle. The authors credit J. Akiyama and T. Tsukamoto for <a href="https://arxiv.org/pdf/1607.00538#page=7" target="_blank" rel="noopener">envelope magic</a>, which works on doubly covered polygons.</p>
   <p>Colors track the pieces. Dashes mark folds within pieces. Drag to rotate both views or use <b>Fit to view</b> to reset the camera. The 3D animation preserves panel shapes and may self-intersect.</p>
   <h3>Tile the plane</h3>
