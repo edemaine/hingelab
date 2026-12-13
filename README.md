@@ -1,10 +1,11 @@
 # HingeLab
 
 Open [index.html](index.html) directly in a modern browser. No install, server,
-or network connection is needed. Run the tests with `node --test app/test.js`
+or network connection is needed. Run the tests with `node --test test.js`
 from the repository root using a recent Node version.
 
-Start with the square and triangle. Turn on **View → Hinge parallelogram**,
+Start with Henry E. Dudeney’s square and equilateral triangle.
+Turn on **View → Hinge parallelogram**,
 then try **Motion** with openings 1 and 3. To try inverse design, select Fish sketch
 for A, leave Triangle for B, and choose two bends. Compare the dashed targets
 with the result before and after selecting **Require clear motion**. Try
@@ -54,6 +55,7 @@ Each animal is also available separately in the target menus.
 
 | Pair | Surface | Source |
 | --- | --- | --- |
+| Square ↔ Triangle | Tetramonohedron | Henry E. Dudeney, “Puzzles and prizes,” *Weekly Dispatch* (1902). [Diagram in Akiyama, Demaine & Langerman, Fig. 1](https://arxiv.org/pdf/1803.01172#page=1) |
 | Lobster ↔ Fish | Rectangle envelope | [Akiyama, Demaine & Langerman, Fig. 6b](https://arxiv.org/pdf/1803.01172#page=7) |
 | Seahorse ↔ Weasel | Tetramonohedron | [Akiyama, Langerman & Matsunaga, Fig. 11](https://arxiv.org/pdf/1607.00538#page=9) |
 | Donkey ↔ Fox | Tetramonohedron | [Akiyama, Langerman & Matsunaga, Fig. 13](https://arxiv.org/pdf/1607.00538#page=11) |
@@ -62,7 +64,8 @@ Each animal is also available separately in the target menus.
 The two drawings share a hinge parallelogram after small adjustments to the
 traced coordinates. Each tree generates the other animal's entire outline.
 The reconstructions preserve rigid pieces and tile in both configurations.
-All four equal-rate motions show overlap for each animal pair.
+All four equal-rate motions show overlap for each animal pair. The geometric
+presets and the separate **Fish sketch** are drawn directly in [studio.js](studio.js).
 
 The traced trees can bend along the spine and have different numbers of
 vertices on each arm. **Refit shapes** starts a new search using the
@@ -72,22 +75,39 @@ pair from **Examples** to recover its detailed cuts.
 ## The inverse problem
 
 Given one or two simple target polygons, which nearby polygons are
-noncrossing nets of the same convex tile-maker? A useful general formulation
+noncrossing nets of the same convex tile-maker?
+
+In [*Reversible Nets of Polyhedra*](https://arxiv.org/abs/1607.00538),
+Jin Akiyama, Stefan Langerman and Kiyoko Matsunaga describe **parcel magic**.
+Unfold one polyhedron along two noncrossing cut trees. The cuts inside
+each net become the other net’s outline. For a doubly covered polygon,
+the authors credit J. Akiyama and T. Tsukamoto with
+[**envelope magic**](https://arxiv.org/pdf/1607.00538#page=7).
+The lobster and fish use a doubly covered rectangle.
+
+Jin Akiyama, Erik D. Demaine and Stefan Langerman proved the converse in
+[*Polyhedral Characterization of Reversible Hinged Dissections*](https://arxiv.org/abs/1803.01172).
+Every reversible hinged dissection arises from two noncrossing nets of
+a common polyhedron. HingeLab uses the convex case.
+
+To turn this construction into a design problem, the optimizer
 chooses the intrinsic surface metric, two embedded spanning cut trees,
 and the two planar developments. Require each development to be a simple
 disk, both trees to be noncrossing on the surface, and their union to give
 a chain with the desired hinge incidences. Optimize shape error, optionally
-subject to a motion constraint. This is based on the [reversible dissection
-characterization](https://arxiv.org/abs/1803.01172) and the [earlier parcel
-and envelope constructions](https://arxiv.org/abs/1607.00538).
+subject to a motion constraint.
 
 The prototype restricts this to four cone points of angle π, each a leaf
 in both trees. That includes rectangle envelopes and tetramonohedra.
 The optimizer works directly in two plane charts. Only the unfolding view
-needs the 3D realization. The geometry is related to the [4-base and
-Conway tile construction of Akiyama and Matsunaga](https://www.jstage.jst.go.jp/article/ipsjjip/28/0/28_750/_article).
+needs the 3D realization.
 
 ### A shared parallelogram with two independent trees
+
+The hinges correspond to the **4-base** in Jin Akiyama and Kiyoko Matsunaga’s
+[algorithm for folding Conway tiles](https://www.jstage.jst.go.jp/article/ipsjjip/28/0/28_750/_article).
+These four points form a parallelogram in each net and become the four
+vertices of the folded surface.
 
 Write the hinges in chart coordinates as
 `h = [(0,0), (1,0), (1,1), (0,1)]`. Let `u = (w,0)`, `v = (s,1/w)`,
@@ -126,6 +146,12 @@ noncrossing requirement cannot be replaced by fitting two tiles with the
 same period lattice.
 
 ### Why both polygons tile
+
+Jin Akiyama classified [convex tile-makers](https://doi.org/10.1080/00029890.2007.11920450),
+polyhedra whose every net tiles the plane. Stefan Langerman and Andrew
+Winslow [extended the classification to closed surfaces](https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf).
+For the two families in HingeLab, the hinge coordinates give a direct
+construction of both tilings.
 
 Let L be the integer span of u and v. The group consists of
 `p ↦ ±p + 2ℓ` with ℓ in L. The half-turn centers are L. The two copies
@@ -199,7 +225,8 @@ parameter limits can still exclude extremely thin examples.
 
 ## Objective and search
 
-Normalize each target to area 2. For a candidate N and target T with
+[HingeLab’s solver](solver.js) normalizes each target to area 2.
+For a candidate N and target T with
 boundaries parameterized by normalized arclength in the same orientation,
 use the squared error
 
@@ -225,6 +252,7 @@ optimization nor the search over designs is guaranteed globally optimal.
 
 ## Motion as a univariate problem
 
+[HingeLab’s motion check](motion.js) tests one schedule for each opening.
 Open a chosen hinge and index the resulting chain from 0 to 3. Turn all
 three joints at the same rate through −π. Up to an overall rigid motion,
 piece j rotates by −jθ, with θ from 0 to π. Its position follows by adding
