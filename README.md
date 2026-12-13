@@ -319,3 +319,7 @@ These are proposed problems, without a claim of novelty.
    a surface to a disk generally needs cycles. What combinatorial conditions
    on two cut graphs yield a single chain, and which pieces would require
    reflection? Tiling alone does not supply the reversible dissection.
+
+## License
+
+HingeLab is available under the [MIT License](LICENSE).
