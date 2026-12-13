@@ -1,8 +1,11 @@
 # HingeLab
 
-Open [index.html](index.html) directly in a modern browser. No install, server,
-or network connection is needed. Run the tests with `node --test test.js`
-from the repository root using a recent Node version.
+**[Launch HingeLab](https://edemaine.github.io/hingelab/)** to design reversible
+hinged dissections and explore their motions, unfoldings, and tilings.
+
+To work offline, download the repository and open [index.html](index.html)
+in a modern browser. No installation or server is needed. Run the tests
+with `node --test test.js` from the repository root using a recent Node version.
 
 Start with Henry E. Dudeney’s square and equilateral triangle.
 Turn on **View → Hinge parallelogram**,
