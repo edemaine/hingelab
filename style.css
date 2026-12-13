@@ -1,19 +1,19 @@
 :root {
-  --ink:#192d37; --muted:#61717a; --line:#dce2e3; --mint:#e0f4ef; --accent:#00796b;
+  --ink:#192d37; --muted:#61717a; --line:#dce2e3; --accent-soft:#f0e9ff; --accent:#6935c8;
   color-scheme:light;
   --panel:#fff; --canvas:#f8f9f7; --dot:#cdd5d5; --border:#cfd8da; --control:#485b64;
-  --track:#eff2f3; --thumbnail:#f1f5f5; --hover:#f2f6f5; --mint-hover:#c7eee5;
-  --on-accent:#fff; --accent-hover:#006357; --warning:#a33c21;
+  --track:#eff2f3; --thumbnail:#f1f5f5; --hover:#f2f6f5; --accent-soft-hover:#e3d5ff;
+  --on-accent:#fff; --accent-hover:#5524ac; --warning:#a33c21;
   --shadow:0 2px 5px #253b4110,0 1px 2px #253b4106;
   font:14px/1.4 "Segoe UI", system-ui, sans-serif;
   color:var(--ink); background:var(--panel); accent-color:var(--accent);
 }
 :root[data-theme="dark"] {
   color-scheme:dark;
-  --ink:#eaf2f6; --muted:#acbec8; --line:#33444f; --mint:#163e3b; --accent:#61d9c2;
+  --ink:#eaf2f6; --muted:#acbec8; --line:#33444f; --accent-soft:#382955; --accent:#c9abff;
   --panel:#18242d; --canvas:#101920; --dot:#354652; --border:#415461; --control:#c5d4dc;
-  --track:#0f1920; --thumbnail:#253843; --hover:#263943; --mint-hover:#20514c;
-  --on-accent:#0b2926; --accent-hover:#85e6d2; --warning:#ffab93;
+  --track:#0f1920; --thumbnail:#253843; --hover:#263943; --accent-soft-hover:#49356e;
+  --on-accent:#23143e; --accent-hover:#dbc6ff; --warning:#ffab93;
   --shadow:0 2px 6px #0003,0 1px 2px #0002;
 }
 * {box-sizing:border-box}
@@ -25,7 +25,7 @@ button,.row,header,.brand,form,nav,.seg,.bottom,#zoom {display:flex; align-items
 button {justify-content:center; gap:8px; padding:9px 13px; border-radius:8px; white-space:nowrap}
 button:hover,select:hover {background:var(--hover)}
 button:disabled {opacity:.55; cursor:default}
-button:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid #56b9ad}
+button:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid var(--accent)}
 button svg, i svg {width:18px; height:18px; display:block; flex-shrink:0}
 i {display:inline-block}
 i[data-icon=down] svg {width:15px}
@@ -48,8 +48,8 @@ h2 {font-size:18px; letter-spacing:-.45px; font-weight:650}
 .seg button:hover {color:var(--ink)}
 .seg .active {color:var(--ink); background:var(--panel); box-shadow:0 1px 4px #192d3721}
 #count {margin:15px 0}
-#examples {margin-left:auto; font-size:13px; padding:6px 9px; color:var(--accent); background:var(--mint)}
-#examples:hover {background:var(--mint-hover)}
+#examples {margin-left:auto; font-size:13px; padding:6px 9px; color:var(--accent); background:var(--accent-soft)}
+#examples:hover {background:var(--accent-soft-hover)}
 #credit {font-size:12px}
 #credit a {color:var(--accent)}
 #adopt {width:100%; margin-top:12px; color:var(--accent); font-size:13px}
@@ -78,7 +78,7 @@ input[type=range] {width:100%; cursor:pointer; display:block; margin:4px 0; heig
 .ends {font-size:12px; margin-top:7px}
 section .screen {font-size:13px; cursor:pointer; margin:19px 0 0; font-weight:450}
 .screen+#solve {margin-top:17px}
-.primary {width:100%; background:var(--accent); color:var(--on-accent); height:46px; margin-top:26px; font-size:15px; box-shadow:0 2px 3px #00383018}
+.primary {width:100%; background:var(--accent); color:var(--on-accent); height:46px; margin-top:26px; font-size:15px; box-shadow:0 2px 3px #37156a18}
 .primary:hover,.round:hover {background:var(--accent-hover)}
 p {line-height:1.55; margin-top:13px}
 article {background:var(--canvas); flex:1; min-width:0; position:relative; overflow:hidden}
@@ -96,16 +96,15 @@ article {background:var(--canvas); flex:1; min-width:0; position:relative; overf
 [data-theme="dark"] #drawing polygon[stroke-dasharray] {
   stroke:white; filter:drop-shadow(0 0 1px #000);
 }
-[data-theme="dark"] #editor polyline {stroke:var(--accent); fill:var(--mint)}
-[data-theme="dark"] #editor polyline[fill="none"] {fill:none}
-[data-theme="dark"] .thumb polygon {fill:var(--mint); stroke:var(--accent)}
+#editor polyline {stroke:var(--accent)}
+.thumb polygon {fill:var(--accent-soft); stroke:var(--accent)}
 .toolbar,.bottom {position:absolute; left:24px; right:24px; pointer-events:none; z-index:2}
 .toolbar {top:23px; display:flex; justify-content:center}
 .toolbar>*,.bottom>* {pointer-events:auto}
 .floating {background:var(--panel); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:11px}
 #manual {position:absolute; top:82px; left:50%; transform:translateX(-50%); max-width:96%; font-size:13px}
 #tweak {color:var(--accent); background:transparent}
-#tweak:hover {background:var(--mint)}
+#tweak:hover {background:var(--accent-soft)}
 #tools {display:flex; align-items:center; gap:3px; padding:4px}
 #tools button {padding:7px 9px}
 #editHint {font-size:12px; padding:0 9px; white-space:nowrap}
@@ -132,7 +131,7 @@ article {background:var(--canvas); flex:1; min-width:0; position:relative; overf
   color:var(--accent); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;
 }
 #optimizing::before {
-  content:""; width:14px; height:14px; border:2px solid var(--mint);
+  content:""; width:14px; height:14px; border:2px solid var(--accent-soft);
   border-top-color:currentColor; border-radius:50%;
 }
 @media(prefers-reduced-motion:no-preference) {
@@ -141,7 +140,7 @@ article {background:var(--canvas); flex:1; min-width:0; position:relative; overf
 @keyframes spin {to {transform:rotate(1turn)}}
 nav {padding:4px; gap:3px}
 nav button {padding:9px 16px; color:var(--control)}
-nav button.active {color:var(--accent); background:var(--mint)}
+nav button.active {color:var(--accent); background:var(--accent-soft)}
 #view {position:absolute; right:0; top:2px; padding:10px 12px}
 .pop {position:absolute; z-index:4; padding:9px; box-shadow:0 6px 24px #12252d18, var(--shadow)}
 #options {right:0; top:54px; width:217px}

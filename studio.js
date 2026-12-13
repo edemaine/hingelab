@@ -81,7 +81,7 @@ function centerMap(poly,w,h) {
 }
 function thumb(poly) {
   const map=centerMap(poly,24,24)
-  return `<svg class="thumb" viewBox="-15 -15 30 30"><polygon points="${poly.map(map).join(' ')}" fill="#dbedea" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/></svg>`
+  return `<svg class="thumb" viewBox="-15 -15 30 30"><polygon points="${poly.map(map).join(' ')}" stroke-width="1.5" stroke-linejoin="round"/></svg>`
 }
 function select(id,value) {
   for (const b of $(id).children) b.classList.toggle('active',b.dataset.value==value)
@@ -617,8 +617,8 @@ function editHandles(model,maps,scale) {
     const active=item.key===selected?.key
     const r=hinge?6:hub?5:dense?2.35:3.8
     return `<circle class="${active?'linked':''}" data-key="${item.key}" data-kind="${item.kind}"
-      cx="${x}" cy="${y}" r="${r}" fill="${hub?'#006657':'white'}"
-      stroke="${hub?'white':ink}" stroke-width="${dense&&!hinge?1.2:1.8}"/>`+
+      cx="${x}" cy="${y}" r="${r}" fill="${hub?'var(--accent)':'white'}"
+      stroke="${hub?'var(--on-accent)':ink}" stroke-width="${dense&&!hinge?1.2:1.8}"/>`+
       (hinge?`<circle cx="${x}" cy="${y}" r="2.2" fill="${ink}"/>`:'')
   })
   return '<g class="handles">'+circles.join('')+'</g>'
@@ -857,17 +857,17 @@ function display(typed=false) {
   if (!typed) $('coords').value=vertices.map(p=>p.map(v=>+v.toPrecision(10)).join(', ')).join('\n')
   // Keep the element under the pointer alive throughout the drag.
   if (editor.childElementCount!==ps.length+1) {
-    editor.innerHTML=`<polyline stroke="${ink}" stroke-width="2"/>`+
+    editor.innerHTML=`<polyline stroke-width="2"/>`+
       ps.map((_,i)=>`<circle data-index="${i}" r="${ps.length>30?3:5}" stroke="${ink}" stroke-width="1.6"/>`).join('')
   }
   const line=editor.firstElementChild
   line.setAttribute('points',points(openPath || !ps.length ? ps : ps.concat([ps[0]])))
-  line.setAttribute('fill',openPath?'none':'#bfe8df')
+  line.setAttribute('fill',openPath?'none':'var(--accent-soft)')
   ps.forEach(([x,y],i)=>{
     const handle=editor.children[i+1]
     handle.setAttribute('cx',x)
     handle.setAttribute('cy',y)
-    handle.setAttribute('fill',!i&&openPath?'#00796b':'white')
+    handle.setAttribute('fill',!i&&openPath?'var(--accent)':'white')
   })
   let error=''
   if (vertices.length>300) error='Use at most 300 vertices.'

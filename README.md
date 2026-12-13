@@ -27,7 +27,7 @@ each net has area 2.
 ## Manual editing
 
 In **Dissection**, choose **Edit dissection**. Hover over a point to highlight
-its copies. Drag a green junction or a small white bend in either drawing.
+its copies. Drag a purple junction or a small white bend in either drawing.
 For example, move the junction inside the square and watch the corresponding
 corners of the triangle move. Drag one of those corners to edit the same cut
 from the other side. Click or drag an edge to add a bend. Select a bend
