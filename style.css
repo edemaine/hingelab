@@ -52,7 +52,7 @@ h2 {font-size:18px; letter-spacing:-.45px; font-weight:650}
 #examples:hover {background:var(--accent-soft-hover)}
 #credit {font-size:12px}
 #credit a {color:var(--accent)}
-#adopt {width:100%; margin-top:12px; color:var(--accent); font-size:13px}
+#adopt,#lift {width:100%; margin-top:12px; color:var(--accent); font-size:13px}
 #gallery {width:min(640px,94vw)}
 #pairs {display:grid; grid-template-columns:1fr 1fr; gap:12px}
 #pairs button {flex-direction:column; min-width:0; gap:4px; padding:14px 8px}
@@ -115,7 +115,8 @@ article {background:var(--canvas); flex:1; min-width:0; position:relative; overf
 #stage[data-action=point] {cursor:move}
 #stage[data-action=edge] {cursor:crosshair}
 .handles {pointer-events:none}
-.handles .linked {fill:#ffe654; stroke:#172d38; stroke-width:2}
+.handles path.linked {stroke:#ffe654; stroke-width:4}
+.handles circle.linked {fill:#ffe654; stroke:#172d38; stroke-width:2}
 @media(max-width:940px) and (min-width:761px), (max-width:585px) {
   #tools {flex-wrap:wrap; justify-content:center; width:270px}
   #editHint {width:100%; text-align:center}
@@ -267,3 +268,19 @@ h3 {margin:18px 0 0; font-size:15px}
   nav button {padding:8px 4px; font-size:11px}
   #view {padding:8px}
 }
+
+#manual {display:flex; align-items:center; width:max-content}
+#tileHint {font-size:12px; padding:0 12px; border-left:1px solid var(--line)}
+@media(max-width:940px) and (min-width:761px), (max-width:585px) {
+  #manual {flex-direction:column}
+  #tileHint {font-size:11px; border:0; padding:0 6px 5px}
+}
+#familyNote {font-size:12px}
+#metrics {max-height:calc(100dvh - 125px); overflow:auto}
+@media(max-width:760px) {
+  #metrics {max-height:clamp(260px,calc(54dvh - 100px),520px)}
+}
+#angles {display:flex; gap:10px}
+#angles label {display:block; margin-top:10px; flex:1; min-width:0; font-size:12px}
+#angles input,#angles output {display:block; width:100%; margin-top:5px; padding:6px; font-size:14px}
+#angles input {appearance:textfield; border:1px solid var(--border); border-radius:6px; background:var(--panel)}

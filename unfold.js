@@ -1,5 +1,4 @@
-// Unfold a p2 net along the edges of its actual convex realization.
-// The two nets use the SAME physical plane coordinates and lattice.
+// Both nets use the same surface coordinates and fold pattern.
 function Unfold(g) {
   const eps=1e-9
   const add=(a,b)=>a.map((x,i)=>x+b[i])
@@ -93,7 +92,7 @@ function Unfold(g) {
     return panels
   }
 
-  function build(model,net) {
+  function latticePanels(model,net) {
     let [a,b]=g.reduced(model)
     if (det(a,b)<0) [a,b]=[b,a]
     const D=det(a,b)
@@ -118,9 +117,154 @@ function Unfold(g) {
       const ex=unit(sub(map([1,0]),map([0,0]))),ey=unit(sub(map([0,1]),map([0,0])))
       return {ex,ey,normal:unit(cross(ex,ey)),map}
     }
-    const panels=net.pieces.flatMap((poly,piece)=>
+    return net.pieces.flatMap((poly,piece)=>
       split(g.area(poly)>0 ? poly : poly.slice().reverse(),coords,envelope)
         .map(ps=>({piece,ps,...frame(ps),neighbors:[],edges:ps.map(()=>'cut')})))
+  }
+
+  // The inner Y partitions one copy of the triangle. Reflect each flap
+  // back across its base to cover the other copy at closure. Reverse the
+  // chart for B so both nets share the same physical hinge coordinates.
+  function trianglePanels(model,net) {
+    const H=g.frame(model),sign=g.area(net.outline)>0 ? 1 : -1
+    return net.pieces.flatMap((poly,piece)=>{
+      const j=poly.findIndex(p=>g.norm(g.sub(p,net.hinges[(piece+1)%3]))<eps)
+      return [poly.slice(0,j+1),[poly[0],...poly.slice(j)]].map((ps,i)=>{
+        if (g.area(ps)<0) ps.reverse()
+        const map=([x,y])=>{
+          const p=[x,sign*y]
+          return planar(i ? p : g.transfer(p,piece,H))
+        }
+        const ex=sub(map([1,0]),map([0,0])),ey=sub(map([0,1]),map([0,0]))
+        return {ps,piece,map,ex,ey,normal:unit(cross(ex,ey)),neighbors:[],edges:ps.map(()=>'cut')}
+      })
+    })
+  }
+
+  // A periodic strip of paper seen in cross section. The angles give
+  // absolute directions of successive segments at closure. Repeating the
+  // whole profile (including its displacement) keeps every crease joined.
+  function strip(axis,period,angles,breaks=angles.map((_,i)=>i/angles.length)) {
+    const n=angles.length
+    const level=p=>dot(axis,p)/period
+    function bend(amount) {
+      const path=[[0,0]],directions=[]
+      for (const [i,a] of angles.entries()) {
+        const v=[Math.cos(amount*a),Math.sin(amount*a)]
+        directions.push(v)
+        path.push(add(path[i],mul(v,(breaks[i+1]??1)-breaks[i])))
+      }
+      function locate(p) {
+        const u=level(p),k=Math.floor(u)
+        const i=breaks.findLastIndex(b=>b<=u-k)
+        return {u,k,i}
+      }
+      function map(p) {
+        const {u,k,i}=locate(p)
+        const [s,z]=add(add(mul(path[n],k),path[i]),mul(directions[i],u-k-breaks[i]))
+        return [...add(p,mul(axis,(s-u)*period)),z*period]
+      }
+      function frame(p) {
+        const {i}=locate(p),[c,s]=directions[i]
+        return {i,normal:[-axis[0]*s,-axis[1]*s,c]}
+      }
+      return {map,frame}
+    }
+    return {level,breaks,bend}
+  }
+
+  // Flat-fold the sheet one direction at a time, then wrap the remaining
+  // strip. The closed map factors through the surface's edge pairings.
+  function tileFolds(model) {
+    const folds=[],pi=Math.PI
+    const w=Math.exp(model.logWidth)
+    let [a,b]=model.family==='p1' ? g.reduced(model) : [[w,0],[0,2/w]]
+    if (model.family==='p1') {
+      const ab=dot(a,b)
+      if (ab>eps) {
+        // A pleat normal to n shortens both periods' n component d by
+        // the same factor r. Choose r so the resulting periods are orthogonal.
+        const v=sub(a,b),n=unit(mul([-v[1],v[0]],Math.sign(det(a,b))))
+        const d=dot(n,a),r=Math.sqrt(1-ab/(d*d))
+        folds.push(strip(n,d,[0,pi],[0,(1+r)/2]))
+        const shift=mul(n,d*(1-r))
+        a=sub(a,shift)
+        b=sub(b,shift)
+      }
+      if (Math.abs(unit(a)[0])<Math.abs(unit(b)[0])) [a,b]=[b,a]
+      if (a[0]<0) a=mul(a,-1)
+      if (b[1]<0) b=mul(b,-1)
+    }
+    // The first wave is even, so x and w−x coincide under the glide.
+    // For pgg the second profile must also be even to close the half-turns.
+    folds.push(strip(unit(a),g.norm(a),[0,pi]))
+    const angles=model.family==='pgg' ? [0,-pi/2,pi/2,pi] : [pi/2,0,-pi/2,-pi]
+    folds.push(strip(unit(b),g.norm(b),angles))
+    return folds
+  }
+
+  function tileSurface(model,net) {
+    const folds=tileFolds(model),closed=folds.map(f=>f.bend(1))
+    let panels=g.triangulate(net.outline,true).map(ps=>({ps,edges:ps.map(()=>'cut')}))
+    // Clip in original net coordinates. Each previous flat fold is affine
+    // on a panel, so the next parallel creases pull back to straight lines.
+    const inputs=(p,count=folds.length-1)=>{
+      const ps=[p]
+      for (let i=0;i<count;i++) ps.push(closed[i].map(ps[i]).slice(0,2))
+      return ps
+    }
+    folds.forEach(({level,breaks},j)=>{
+      const height=p=>level(inputs(p,j)[j])
+      panels=panels.flatMap(face=>{
+        const levels=face.ps.map(height),lo=Math.min(...levels),hi=Math.max(...levels)
+        const parts=[]
+        for (let k=Math.floor(lo);k<=hi;k++) for (const b of breaks) {
+          const h=k+b
+          if (h<=lo+eps || h>=hi-eps) continue
+          const dist=face.ps.map(p=>height(p)-h).map(x=>Math.abs(x)<eps?0:x)
+          parts.push(clip(face,dist,-1))
+          face=clip(face,dist,1)
+        }
+        return [...parts,face]
+      })
+    })
+    const adjacent=panels.map(panel=>panel.ps.map(()=>-1))
+    panels.forEach((panel,index)=>{
+      panel.index=index
+      panel.frames=inputs(mean(panel.ps))
+      panel.points=panel.ps.map(p=>inputs(p))
+      panel.bands=closed.map((fold,j)=>fold.frame(panel.frames[j]).i)
+      panel.piece=panel.bands.at(-1)
+    })
+    // A triangulation diagonal may itself lie along a crease. Only draw
+    // edges that separate different strips in at least one folding stage.
+    matchEdges(panels,(panel,i,other,j)=>{
+      const stage=panel.bands.findIndex((b,k)=>b!==other.bands[k])
+      const pleat=stage===0 && folds.length===3
+      panel.edges[i]=other.edges[j]=stage<0 ? null : pleat?'pleat':'fold'
+      if (stage>=0) {
+        adjacent[panel.index][i]=other.index
+        adjacent[other.index][j]=panel.index
+      }
+    })
+    function pose(t,angle=0) {
+      const step=(1-t)*folds.length,j=Math.min(Math.floor(step),folds.length-1)
+      const active=folds[j].bend(step-j)
+      const turn=spin([0,0,1],t*angle)
+      const faces=panels.map(({frames,points,piece,edges,bands})=>{
+        let sign=1
+        for (let i=0;i<j;i++) if (bands[i]===1) sign=-sign
+        const normal=rotate(turn,mul(active.frame(frames[j]).normal,sign))
+        // The closed shear pleat lies inside the stack of coincident layers.
+        const lines=edges.map(e=>e==='pleat' ? (j===0?'fold':null) : e)
+        return {piece,edges:lines,normal,ps:points.map(ps=>rotate(turn,active.map(ps[j])))}
+      })
+      return {faces,joints:[]}
+    }
+    return {panels,pose,adjacent}
+  }
+
+  function matchEdges(panels,visit) {
     const pointKey=p=>p.map(x=>Math.round(x*1e8)).join(',')
     const waiting=new Map()
     for (const panel of panels) panel.ps.forEach((p,i)=>{
@@ -128,14 +272,21 @@ function Unfold(g) {
       const key=[pointKey(p),pointKey(q)].sort().join('/')
       const match=waiting.get(key)
       if (!match) { waiting.set(key,{panel,i}); return }
-      const other=match.panel
+      visit(panel,i,match.panel,match.i,p,q)
+      waiting.delete(key)
+    })
+  }
+
+  function build(model,net) {
+    if (model.tiles) return tileSurface(model,net)
+    const panels=net.hinges.length===3 ? trianglePanels(model,net) : latticePanels(model,net)
+    matchEdges(panels,(panel,i,other,j,p,q)=>{
       const cosine=dot(panel.normal,other.normal)
       const angle=cosine>1-1e-13 ? 0 : Math.acos(Math.max(-1,cosine))
-      panel.edges[i]=other.edges[match.i]=panel.piece===other.piece?'fold':'seam'
+      panel.edges[i]=other.edges[j]=panel.piece===other.piece?'fold':'seam'
       // Orient each axis with the child to its left in the planar net.
       panel.neighbors.push({child:other,p:q,q:p,angle,edge:i})
-      other.neighbors.push({child:panel,p,q,angle,edge:match.i})
-      waiting.delete(key)
+      other.neighbors.push({child:panel,p,q,angle,edge:j})
     })
     const root=panels.reduce((a,b)=>g.area(a.ps)>g.area(b.ps)?a:b)
     const order=[root],seen=new Set(order)
@@ -224,7 +375,7 @@ function Unfold(g) {
       }
     }
     // The two layers of a closed envelope occupy the same plane.
-    same.sort((a,b)=>a.normal[2]-b.normal[2])
+    same.sort((a,b)=>a.normal[2]-b.normal[2] || a.piece-b.piece)
     return [...paintOrder(back),...same,...paintOrder(front)]
   }
   // Intersect the projected line p + t*d with a possibly nonconvex panel.

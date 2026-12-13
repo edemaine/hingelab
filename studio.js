@@ -62,11 +62,12 @@ const examples=[
     source:'Henry E. Dudeney · “Puzzles and prizes,” Weekly Dispatch (1902)',
     title:'Diagram in Akiyama, Demaine & Langerman, Fig. 1',
     url:'https://arxiv.org/pdf/1803.01172#page=1'},
-  ...Examples(g)
+  ...Examples(g),...SurfaceExamples(g)
 ]
 const preset=name=>({name,poly:presets[name]})
 let shapes=[preset('Square'),preset('Triangle')], count=2
 let mode='pair',side=0,zoom=1,pan=[0,0],result,nets,worker
+let beforeLift
 let editingCuts=false,registration,handles,gesture,selected
 const past=[],future=[]
 const pct=x=> (Math.sqrt(x)*100).toFixed(2)+'%'
@@ -98,6 +99,7 @@ function closeMenus() {
   document.querySelectorAll('.menu').forEach(m=>m.remove())
 }
 function inputs() {
+  settings()
   $('singleNote').hidden=count===2
   $('priority').hidden=count===1
   $('inputs').innerHTML=shapes.slice(0,count).map(({name,poly},i)=>`
@@ -131,21 +133,32 @@ function changed() {
 const bendLimits=[0,1,2,3,4,5,6,7,8,12,16,24,32,48]
 function options() {
   return {polygons:shapes.slice(0,count).map(s=>s.poly),weight:1-$('weight').value/100,
-    bends:bendLimits[$('bends').value]??null,family:$('family').value,clear:$('clear').checked}
+    angles:[+$('angleA').value,+$('angleB').value],
+    bends:bendLimits[$('bends').value]??null,family:$('family').value,clear:!$('clear').disabled && $('clear').checked}
 }
 function showProgress(progress) {
   const busy=progress!=null
   const label=busy ? `Optimizing… ${Math.round(progress*100)}%` :
     'Optimize shapes'
-  $('manual').hidden=busy || mode!=='pair'
+  $('lift').hidden=busy || (!beforeLift && result.model.family!=='pgg')
+  $('lift').textContent=beforeLift?'Return to projective plane':'Try double cover'
+  $('liftNote').hidden=$('lift').hidden
+  $('liftNote').textContent=beforeLift?'Each outline contains two copies of the original tile, one flipped.':
+    'Join each tile to its glide reflection and test the two larger outlines for an exact hinged dissection.'
   $('adopt').hidden=busy || !result.manual || result.adopted
   $('solve').disabled=busy
+  surfaceControls()
   $('solve').querySelector('span').textContent=label
   $('optimizing').hidden=!busy
   $('optimizing').textContent=busy ? label : ''
   $('stage').setAttribute('aria-busy',busy)
 }
 function finish(r) {
+  if (!r.model) {
+    showProgress(null)
+    $('message').textContent='No compatible design found. Showing the previous result.'
+    return
+  }
   if (r.method==='previous' && result.targets.length===count &&
       result.targets.every((t,i)=>t===shapes[i])) {
     r.source=result.source
@@ -154,39 +167,75 @@ function finish(r) {
   result=r
   result.targets=shapes.slice(0,count)
   nets=g.develop(g.construct(r.model),r.model)
-  unfoldings=null
-  result.checks??=[0,1,2,3].map(i=>motionCheck.check(nets[0],i))
+  unfoldings=overlayCopies=null
+  const flat=!!r.model.tiles
+  result.checks??=nets[0].hinges.map((_,i)=>motionCheck.check(nets[0],i))
+  $('open').innerHTML=result.checks.map((_,i)=>`<option value="${i}">Open hinge ${i+1}</option>`).join('')
+  $('pairLabel').textContent=flat?'Tiles':'Dissection'
+  $('frameLabel').textContent=nets[0].hinges.length===3?'Hinge triangle':'Hinge parallelogram'
+  $('seamLabel').textContent=flat?'Show overlay':'Show cuts'
+  const modes=flat ? ['pair','overlay','unfold','tiling'] : ['pair','hinging','unfold']
+  if (!flat && r.model.family!=='custom') modes.push('tiling')
+  for (const b of $('modes').children) b.hidden=!modes.includes(b.dataset.value)
+  if (!modes.includes(mode)) setMode('pair')
   $('open').value=Math.max(0,result.checks.findIndex(r=>r.clear))
-  motionStatus()
+  if (!flat) motionStatus()
   info()
   showProgress(null)
   $('credit').hidden=!r.source
   $('message').textContent=r.tries ? `${r.tries.toLocaleString()} candidates tested · ${pct(r.loss)} RMS error` : ''
   if (r.method==='previous') $('message').textContent='Current design retained · '+pct(r.loss)+' RMS error'
   if (r.method==='refined') $('message').textContent='Current design refined · '+pct(r.loss)+' RMS error'
-  if (r.method==='boundary') $('message').textContent='Cuts recovered from outlines · '+pct(r.loss)+' RMS error'
-  if (r.manual) $('message').textContent=`Manual edit · ${pct(r.loss)} RMS error · ${r.checks.filter(c=>c.clear).length} clear openings`
+  if (r.method==='boundary') $('message').textContent=(flat?'Edge pairs':'Cuts')+' recovered from outlines · '+pct(r.loss)+' RMS error'
+  if (r.manual) $('message').textContent=`Manual edit · ${pct(r.loss)} RMS error`+
+    (flat?'':` · ${r.checks.filter(c=>c.clear).length} clear openings`)
   draw()
 }
 const workerURL=URL.createObjectURL(new Blob([
-  [Geometry,MotionCheck,Recognize,Solver].map(fn=>fn.toString()).join('\n'),
-  '\nonmessage=e=>postMessage(Solver(Geometry()).solve(e.data,p=>postMessage(p)))'
+  [TileDomains,Geometry,MotionCheck,Recognize,Solver].map(fn=>fn.toString()).join('\n'),
+  `
+  onmessage=({data})=>{
+    const g=Geometry(),solver=Solver(g)
+    const result=data.lift ? solver.lift(data.lift) : solver.solve(data,p=>postMessage(p*.95))
+    const fit=data.lift ? result?.fit : result
+    if (fit?.model && !fit.model.tiles && fit.method!=='previous') {
+      const [net]=g.develop(g.construct(fit.model),fit.model)
+      const motion=MotionCheck(g)
+      fit.checks=net.hinges.map((_,i)=>motion.check(net,i))
+    }
+    postMessage(result)
+  }`
 ],{type:'text/javascript'}))
 function search() {
+  beforeLift=null
   worker?.terminate()
   resetEdits()
   const opt=options()
+  if (opt.family==='custom' && !validAngles()) {
+    showProgress(null)
+    $('solve').disabled=true
+    $('message').textContent='Set both angles to at least 1° and their sum to at most 179°.'
+    return
+  }
   opt.previous=result.model
   $('credit').hidden=true
   showProgress(0)
   $('message').textContent='Searching for a compatible pair…'
-  worker=new Worker(workerURL)
-  worker.onmessage=({data})=>{
+  runWorker(opt,finish)
+}
+function runWorker(opt,complete) {
+  const task=worker=new Worker(workerURL)
+  task.onmessage=({data})=>{
+    if (task!==worker) return
     if (typeof data==='number') showProgress(data)
-    else { worker.terminate(); finish(data) }
+    else { task.terminate(); complete(data) }
   }
-  worker.onerror=()=>{ worker.terminate(); finish(solver.solve(opt)) }
-  worker.postMessage(opt)
+  task.onerror=()=>{
+    if (task!==worker) return
+    task.terminate()
+    complete(opt.lift ? solver.lift(opt.lift) : solver.solve(opt))
+  }
+  task.postMessage(opt)
 }
 group('count',v=>{ count=+v; changed() })
 $('bends').oninput=()=>{
@@ -195,6 +244,27 @@ $('bends').oninput=()=>{
   $('bends').setAttribute('aria-valuetext',$('bendCount').value)
 }
 $('bends').onchange=changed
+function validAngles() {
+  const a=+$('angleA').value,b=+$('angleB').value
+  return a>=1 && b>=1 && a+b<=179
+}
+function settings() {
+  const family=$('family').value,flat=g.tiles.flat.includes(family)
+  $('clear').disabled=flat
+  const custom=family==='custom'
+  $('angles').hidden=!custom
+  $('angleC').value=validAngles()?+(180-Number($('angleA').value)-Number($('angleB').value)).toFixed(4)+'°':'—'
+  const note=$('familyNote')
+  note.hidden=!custom && family!=='all' && !flat && !g.tiles.triangles.includes(family)
+  note.textContent=custom?'Enter angles in degrees, at least 1° each. Custom triangles have no guaranteed tiling.':
+    flat?'Experimental tile pair. Overlay shows corresponding regions, without hinges.':
+    family==='all' ? ($('clear').checked?'Clear motion restricts the search to hinged designs.':'Includes experimental tile pairs without hinges.') :
+    'Two copies of the triangle form one surface with three hinges.'
+}
+for (const id of ['angleA','angleB']) {
+  $(id).oninput=settings
+  $(id).onchange=changed
+}
 $('family').onchange=changed
 $('clear').onchange=changed
 $('weight').oninput=()=>{
@@ -204,6 +274,7 @@ $('weight').oninput=()=>{
 $('weight').onchange=changed
 $('solve').onclick=search
 function loadExample({names,fit}) {
+  beforeLift=null
   worker?.terminate()
   resetEdits()
   shapes=names.map(preset)
@@ -211,7 +282,7 @@ function loadExample({names,fit}) {
   select('count',2)
   $('bends').value=-1
   $('bends').oninput()
-  $('family').value='auto'
+  $('family').value=fit.model.family || 'auto'
   $('clear').checked=false
   $('weight').value=50
   $('weight').oninput()
@@ -237,22 +308,24 @@ function setupGallery() {
       presets[names[i]]=n.outline.map(p=>rotate(p,angles[i]))
     })
     const fit=solver.evaluate(model,charts,solver.targets(names.map(n=>presets[n])),.5,true)
-    if (angles) fit.source={label:source,url}
+    if (angles && !example.original) fit.source={label:source,url}
     example.fit=fit
-    const heading=document.createElement('dt')
-    heading.textContent=names.join(' ↔ ')
-    const citation=document.createElement('dd')
-    const link=document.createElement('a')
-    link.href=url
-    link.target='_blank'
-    link.rel='noopener'
-    link.textContent=title+' ↗'
-    citation.append(source,link)
-    $('sources').append(heading,citation)
+    if (!example.original) {
+      const heading=document.createElement('dt')
+      heading.textContent=names.join(' ↔ ')
+      const citation=document.createElement('dd')
+      const link=document.createElement('a')
+      link.href=url
+      link.target='_blank'
+      link.rel='noopener'
+      link.textContent=title+' ↗'
+      citation.append(source,link)
+      $('sources').append(heading,citation)
+    }
     const art=pair.map((n,i)=>{
       const turn=p=>rotate(p,fit.fits[i].angle)
       const map=centerMap(n.outline.map(turn),114,92)
-      return `<svg viewBox="-60 -50 120 100" aria-hidden="true">${pieces(n.pieces.map(poly=>poly.map(p=>map(turn(p)))),.8)}</svg>`
+      return `<svg viewBox="-60 -50 120 100" aria-hidden="true">${model.tiles ? polygon(n.outline.map(p=>map(turn(p))),colors[i+1],1.5) : pieces(n.pieces.map(poly=>poly.map(p=>map(turn(p)))),.8)}</svg>`
     })
     const button=document.createElement('button')
     button.className='outline'
@@ -285,6 +358,9 @@ function caption(i,x,y,mobile) {
   return `<g class="caption"><g transform="translate(${x-offset} ${y-6})"><rect x="-12" y="-12" rx="6" width="24" height="24" fill="${ink}"/>${textAt([0,5],letters[i],14,'white',650)}</g>`+
     textAt([x+16,y],title,size,ink,650)+'</g>'
 }
+function frameCenter(net) {
+  return net.paths ? mul(add(net.paths[0][0],net.paths[2].at(-1)),.5) : mul(net.hinges[2],.5)
+}
 function pair(w,h) {
   const mobile=w<550, s=mobile? .385:.361
   const displayNets=gesture?.preview?.nets || nets
@@ -294,11 +370,12 @@ function pair(w,h) {
     const orient=p=>rotate(sub(p,f.center),f.angle)
     const target=result.fits[i] ? g.normalized(result.targets[i].poly).map(p=>sub(p,f.targetCenter)) : []
     const box=bounds(n.outline.map(orient).concat(target))
-    return {orient,target,box,angle:f.angle,center:mul(n.hinges[2],.5)}
+    return {orient,target,box,angle:f.angle,center:frameCenter(n)}
   })
   if (editingCuts) registration=views
   const maxH=Math.max(...views.map(v=>v.box.h))
-  const extra=editingCuts ? 60 : 26
+  const flat=!!result.model.tiles
+  const extra=editingCuts || flat ? 60 : 26
   const scale=zoom*Math.min(Math.max(70,h-(mobile?194:242)-extra)/maxH,...views.map(v=>s*w/v.box.w))
   const cy=(h-(mobile?36:46)+extra)/2
   const pos=i=>w*(i?.737:.263)
@@ -308,47 +385,56 @@ function pair(w,h) {
   displayNets.forEach((n,i)=>{
     const {orient,target,box,center}=views[i]
     const place=p=>add([pos(i),cy],mul(sub(p,box.c),scale))
-    const offset=sub(center,mul(n.hinges[2],.5))
+    const offset=sub(center,frameCenter(n))
     const map=p=>place(orient(add(p,offset)))
     maps.push(map)
     const ps=n.pieces.map(p=>p.map(map)),hs=n.hinges.map(map)
-    html+=pieces(ps,mobile?1.6:2.1)
+    if (flat) html+=mode==='overlay' ? overlay(i,map,'pair'+i,displayNets,fitResult.model) : tileDiagram(n,map,i,mobile)
+    else html+=pieces(ps,mobile?1.6:2.1)
     const fit=fitResult.fits[i]
     if ($('showTarget').checked && fit?.mse>1e-9)
       html+=polygon(target.map(place),'none',1.6,'stroke-dasharray="5 5" opacity=".73" pointer-events="none"')
-    if ($('showFrame').checked || gesture?.point.kind==='hinge')
+    if (!flat && ($('showFrame').checked || gesture?.point.kind==='hinge'))
       html+=polygon(hs,'none',1.6,'stroke-dasharray="6 4" pointer-events="none"')
     if ($('showJoints').checked) html+=hs.map(q=>joint(q,mobile?4.5:6.7)).join('')
-    html+=numbers(ps)
+    if (!flat) html+=numbers(ps)
     html+=caption(i,pos(i),y,mobile)
     const detail=fitResult.source ? n.outline.length+' vertices' : fit ? pct(fit.mse)+' error' : 'Unconstrained'
     html+='<g class="detail">'+textAt([pos(i),y+24],detail,mobile?12:14,'#62737b',450)+'</g>'
   })
-  html+=`<g class="exchange" transform="translate(${w/2} ${cy}) scale(${mobile?.74:1})" stroke="#6c7b80" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-14 -5H14l-6-6M14 5H-14l6 6"/></g>`
+  if (!flat) html+=`<g class="exchange" transform="translate(${w/2} ${cy}) scale(${mobile?.74:1})" stroke="#6c7b80" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-14 -5H14l-6-6M14 5H-14l6 6"/></g>`
   if (editingCuts) html+=editHandles(fitResult.model,maps,scale)
   return html
 }
-function motionView(w,h) {
+function motionView(w) {
   const t=$('time').value/1000, open=+$('open').value
   const {pieces:ps,joints}=g.motion(nets[0],t,open)
   const a=alignment(0).angle,b=alignment(1).angle
-  const mid=1.5*Math.PI, d=b-a-open*Math.PI-mid
+  // A triangle's B frame mirrors y. The first edge fixes the rotation
+  // of the entire chain at the far endpoint.
+  const n=nets[0].hinges.length
+  const edge=sub(nets[0].hinges[(open+1)%n],nets[0].hinges[open])
+  const twist=n===3 ? -2*Math.atan2(edge[1],edge[0]) : open*Math.PI
+  const mid=1.5*Math.PI, d=b-a+twist-mid
   const angle=a+t*(mid+Math.atan2(Math.sin(d),Math.cos(d)))
   const rot=p=>rotate(p,angle)
   const box=bounds(ps.flat().map(rot))
-  const scale=zoom*Math.min(.83*w/box.w,Math.max(80,h-248)/box.h,Math.max(80,h-248)/2.25,w/2.65)
-  const map=p=>add([w/2,h/2-49],mul(sub(rot(p),box.c),scale))
+  const toolbar=$('modes').parentElement
+  const top=toolbar.offsetTop+toolbar.offsetHeight+18,bottom=$('motionPanel').offsetTop-18
+  const avail=Math.max(60,bottom-top)
+  const scale=zoom*Math.min(.83*w/box.w,avail/box.h,avail/2.25,w/2.65)
+  const map=p=>add([w/2,(top+bottom)/2],mul(sub(rot(p),box.c),scale))
   const shown=ps.map(p=>p.map(map))
   let html=pieces(shown)+numbers(shown)
   if ($('showJoints').checked) {
     joints.forEach((q,j)=>{
       const [x,y]=map(q)
-      html+=joint([x,y],10)+`<circle cx="${x}" cy="${y}" r="7" fill="white"/>`+textAt([x,y+4],(open+j)%4+1,11)
+      html+=joint([x,y],10)+`<circle cx="${x}" cy="${y}" r="7" fill="white"/>`+textAt([x,y+4],(open+j)%n+1,11)
     })
   }
   return html
 }
-let unfoldings,orbit=[0,0],direction=1
+let overlayCopies,unfoldings,orbit=[0,0],direction=1
 function unfoldingView(w,h) {
   unfoldings??=nets.map(n=>unfold.build(result.model,n))
   const t=$('time').value/1000, mobile=w<550
@@ -362,7 +448,7 @@ function unfoldingView(w,h) {
     faces.forEach((face,j)=>{
       face.edges=face.edges.map((edge,k)=>{
         const other=surface.adjacent[j][k]
-        return other>=0 && faces[other].normal[2]*face.normal[2]<0 ? 'outline' : edge
+        return edge && other>=0 && faces[other].normal[2]*face.normal[2]<0 ? 'outline' : edge
       })
     })
     return {faces,joints:pose.joints.map(camera),box:bounds(faces.flatMap(f=>f.ps))}
@@ -394,7 +480,7 @@ function unfoldingView(w,h) {
       })
     }
     if (t<.13 && $('showCuts').checked) {
-      const {visible,hidden}=unfold.cutTraces(faces,t===0)
+      const {visible,hidden}=unfold.cutTraces(faces,t===0 && !result.model.tiles)
       // Keep the dot spacing through bends. At closure both banks trace
       // the same cut in opposite directions, so draw each segment once.
       const seen=new Set()
@@ -433,54 +519,134 @@ function occludes({ps,normal:[a,b,c]},[x,y,z]) {
   })
   return inside
 }
+// Show the side identifications directly on a fundamental polygon.
+function tileDiagram(net,map,side,mobile) {
+  let html=polygon(net.outline.map(map),side?'#ffe0a0':'#7ccfbe',2)
+  function arrow(path,color) {
+    const ps=path.map(map)
+    const edges=ps.slice(1).map((p,i)=>sub(p,ps[i]))
+    const lengths=edges.map(norm)
+    let d=lengths.reduce((a,b)=>a+b)*.5,i=0
+    while (i<lengths.length-1 && d>lengths[i]) d-=lengths[i++]
+    const [x,y]=add(ps[i],mul(edges[i],d/lengths[i]))
+    const angle=Math.atan2(edges[i][1],edges[i][0])*180/Math.PI
+    html+=`<polyline points="${points(ps)}" stroke="${color}" fill="none" stroke-width="${mobile?2:3}" stroke-linejoin="round"/>
+      <path d="M7 0L-5 6L-5 -6Z" fill="${color}" stroke="white" stroke-width="1.5" transform="translate(${x} ${y}) rotate(${angle}) scale(${mobile?.74:1})"/>`
+  }
+  g.tiles.pairs(net,result.model.family).forEach(([first,mate],i)=>{
+    const color=i===0?'#6431c3':i===1 && net.cones.length?'#ad344f':'#125276'
+    arrow(first,color)
+    arrow(mate,color)
+  })
+  return html+net.cones.map(p=>joint(map(p),mobile?4:6)).join('')
+}
+
+// Matching clips give the exact overlay without triangulating either tile.
+// A single isometry can account for several disconnected regions.
+function overlay(side,map,id,displayNets,model) {
+  const [a,b]=displayNets
+  if (overlayCopies?.nets!==displayNets) overlayCopies={nets:displayNets,
+    copies:g.tiles.copiesIn(g.tileGroup(model,b),b.outline,a.outline)}
+  const rim=displayNets[side].outline.map(map)
+  const palette=['#51bfad','#ffae6b','#9e9df3','#ffda74','#ee8799','#77beea','#b8d977']
+  const hatch=`<pattern id="${id}flip" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="${ink}" stroke-width="2" opacity=".44"/></pattern>`
+  let html=`<defs>${hatch}<clipPath id="${id}clip"><polygon points="${points(rim)}"/></clipPath></defs><g clip-path="url(#${id}clip)">`
+  overlayCopies.copies.forEach(({map:forward,inverse,flipped,i,j,k})=>{
+    const ps=(side?a.outline:b.outline).map(side?inverse:forward).map(map)
+    const color=((i+3*j+2*k)%palette.length+palette.length)%palette.length
+    html+=polygon(ps,palette[color],1.7,`class="part" data-piece="${i}:${j}:${k}"`)
+    if (flipped) html+=polygon(ps,`url(#${id}flip)`,0,'pointer-events="none"')
+  })
+  return html+'</g>'+polygon(rim,'none',2.4,'pointer-events="none"')
+}
 function tiling(w,h) {
-  const n=nets[side],angle=alignment(side).angle
-  const scale=Math.min(w,h)*zoom/6.3
-  const map=p=>mul(rotate(p,angle),scale)
-  const [u,v]=g.basis(result.model).map(p=>mul(map(p),2))
-  const origin=add([w/2,h/2],pan)
-  const corners=[[0,0],[w,0],[w,h],[0,h]].map(c=>sub(c,origin))
-  const det=u[0]*v[1]-u[1]*v[0]
-  const ij=([x,y])=>[(v[1]*x-v[0]*y)/det,(u[0]*y-u[1]*x)/det]
-  const pts=n.outline.map(map)
-  const limits=corners.flatMap(c=>pts.flatMap(p=>[ij(add(c,p)),ij(sub(c,p))]))
-  const box=bounds(limits)
-  const cuts=$('seams').checked
+  const displayNets=gesture?.preview?.nets || nets
+  const model=gesture?.preview?.fit.model || result.model
+  const n=displayNets[side]
+  const angle=registration?.[side].angle ?? alignment(side).angle
+  const base=model.tiles ? frameCenter(n) : [0,0]
+  let scale=Math.min(w,h)*zoom/6.3
+  let center=[w/2,h/2]
+  if (editingCuts) {
+    // Keep the selected fundamental polygon centered between the two
+    // toolbars, with a fixed scale and orientation throughout each edit.
+    registration??=nets.map((net,i)=>{
+      const angle=alignment(i).angle
+      const box=bounds(net.outline.map(p=>rotate(sub(p,frameCenter(net)),angle)))
+      return {angle,box}
+    })
+    const {box}=registration[side]
+    const top=$('manual').offsetTop+$('manual').offsetHeight
+    const bottom=$('tilePanel').offsetTop
+    center=[w/2,(top+bottom)/2]
+    scale=zoom*Math.min(.6*w/box.w,.78*(bottom-top)/box.h)
+  }
+  const origin=add(center,pan)
+  const corners=[[0,0],[w,0],[w,h],[0,h]].map(c=>add(base,rotate(mul(sub(c,origin),1/scale),-angle)))
+  const place=p=>add(center,mul(rotate(sub(p,base),angle),scale))
+  const group=g.tileGroup(model,n)
+  const copies=g.tiles.copiesIn(group,n.outline,corners)
+  const cuts=$('seams').checked,flat=!!model.tiles
   const rimWidth=Math.min(4,Math.max(1.8,scale*.028))
-  let html=''
-  for (let i=Math.floor(box.c[0]-box.w/2);i<=Math.ceil(box.c[0]+box.w/2);i++) {
-    for (let j=Math.floor(box.c[1]-box.h/2);j<=Math.ceil(box.c[1]+box.h/2);j++) {
-      const p=add([w/2,h/2],add(mul(u,i),mul(v,j)))
-      for (const sign of [1,-1]) {
-        const tile=q=>add(p,mul(q,sign))
-        const outline=pts.map(tile)
-        const bb=bounds(outline),[x,y]=add(bb.c,pan)
-        if (x+bb.w/2<0 || x-bb.w/2>w || y+bb.h/2<0 || y-bb.h/2>h) continue
-        if (cuts) html+=pieces(n.pieces.map(poly=>poly.map(q=>tile(map(q)))),0)
-        html+=polygon(outline,cuts?'none':sign>0?'#7ccfbe':'#ffe0a0',rimWidth,'pointer-events="none"')
-      }
-    }
+  const fills=['#7ccfbe','#ffe0a0','#a9baf7','#ffad9b','#b3dd93','#d0abed']
+  let html=cuts && flat ? `<defs><g id="patch">${overlay(side,p=>mul(p,scale),'tile',displayNets,model)}</g></defs>` : ''
+  for (const {map:copy,columns:[a,b],i,j,k} of copies) {
+    const map=p=>place(copy(p))
+    const outline=n.outline.map(map)
+    const bb=bounds(outline),[x,y]=add(bb.c,pan)
+    if (x+bb.w/2<0 || x-bb.w/2>w || y+bb.h/2<0 || y-bb.h/2>h) continue
+    if (cuts && flat) {
+      const matrix=[...rotate(a,angle),...rotate(b,angle),...map([0,0])]
+      html+=`<use href="#patch" transform="matrix(${matrix.join(' ')})"/>`
+    } else if (cuts) html+=pieces(n.pieces.map(poly=>poly.map(map)),0)
+    const color=group.copies.length===1 ? Math.abs(i+j)%2 : k
+    html+=polygon(outline,cuts?'none':fills[color],rimWidth,'pointer-events="none"')
+  }
+  if (editingCuts) {
+    const rim=n.outline.map(place)
+    html+='<g class="handles">'+polygon(rim,'none',rimWidth+3,'style="stroke:white"')+
+      polygon(rim,'none',rimWidth,'style="stroke:var(--accent)"')+
+      n.cones.map(p=>joint(place(p))).join('')+'</g>'
+    html+=editHandles(model,[place,place],scale)
   }
   return html
 }
 function info() {
-  const m=result.model, name=g.surface(m)
-  const [u,v]=g.reduced(m)
-  $('data').innerHTML=icon(name==='Tetramonohedron'?'surface':'envelope')+name+
-    '<span>4 pieces · 4 hinges</span>'+icon('up')
+  const m=result.model,name=g.surface(m),n=nets[0].hinges.length
+  const periods=g.tileGroup(m,nets[0])?.periods
+  const symmetry=periods ? m.family||'p2' : undefined
+  const description={
+    p1:'Translations pair opposite edges. Both tiles use the same period lattice.',
+    pg:'A translation pairs the sides. A glide reflection pairs the other edges.',
+    pgg:'The two rings are cone points of angle 180°. Half-turns and glide reflections generate the tiling.',
+    p2:'Half-turns around the four hinges generate the tiling.',
+    p3:'The three triangle corners generate 120° rotations.',
+    p4:'The triangle corners generate 90° and 180° rotations.',
+    p6:'The triangle corners generate 60°, 120° and 180° rotations.'
+  }
+  $('data').innerHTML=icon(m.tiles?'tiles':name==='Tetramonohedron'?'surface':'envelope')+name+
+    '<span>'+(n?`${n} pieces · ${n} hinges`:'Tile pair · '+symmetry)+'</span>'+icon('up')
   const measurements=[
     result.source ? ['Outlines','Polygonal reconstruction'] : ['Combined RMS error',pct(result.loss)],
-    ['Clear openings',result.checks.filter(r=>r.clear).length+' of 4'],
-    ['Tile area','2'],
-    ['Reduced basis lengths',norm(u).toFixed(4)+' × '+norm(v).toFixed(4)],
-    ['Basis angle',(Math.acos(g.dot(u,v)/norm(u)/norm(v))*180/Math.PI).toFixed(3)+'°'],
-    ['Piece areas',nets[0].pieces.map(p=>g.area(p).toFixed(3)).join(', ')]
+    [n?'Net area':'Tile area','2']
   ]
-  $('metrics').innerHTML='<b>'+name+'</b>'+measurements.map(([k,v])=>`<div class="row">${k}<span>${v}</span></div>`).join('')+'<p>Both nets tile by half-turns and translations. The basis shown spans the lattice of half-turn centers.</p>'
+  if (periods) {
+    const [u,v]=periods
+    measurements.push(['Tiling group',symmetry],
+      ['Period lengths',norm(u).toFixed(4)+' × '+norm(v).toFixed(4)],
+      ['Period angle',(Math.acos(g.dot(u,v)/norm(u)/norm(v))*180/Math.PI).toFixed(3)+'°'])
+  } else {
+    const [a,b]=m.angles
+    measurements.push(['Triangle angles',[a,b,+(180-a-b).toFixed(6)].join('°, ')+'°'])
+  }
+  if (n) measurements.push(['Clear openings',result.checks.filter(r=>r.clear).length+' of '+n],
+    ['Piece areas',nets[0].pieces.map(p=>g.area(p).toFixed(3)).join(', ')])
+  $('metrics').innerHTML='<b>'+name+'</b>'+measurements.map(([k,v])=>`<div class="row">${k}<span>${v}</span></div>`).join('')+'<p>'+(description[symmetry]||'Custom triangle · tiling unverified')+'</p>'
   const save=document.createElement('button')
   save.innerHTML=icon('download')+'Coordinates (JSON)'
   save.onclick=()=>download('design.json','application/json',JSON.stringify({
-    ...result,nets,basis:g.basis(m),surface:name
+    ...result,nets,basis:m.family?undefined:g.basis(m),surface:name,symmetry,periods,
+    overlay:m.tiles?g.tiles.copiesIn(g.tileGroup(m,nets[1]),nets[1].outline,nets[0].outline):undefined
   },null,2))
   $('metrics').append(save)
 }
@@ -490,7 +656,7 @@ function draw() {
   const svg=$('drawing')
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
   svg.setAttribute('aria-label',`${result.targets[0].name} to ${result.targets[1]?.name || 'generated partner'} · ${mode}`)
-  const diagram=({pair,hinging:motionView,unfold:unfoldingView,tiling})[mode](w,h)
+  const diagram=({pair,overlay:pair,hinging:motionView,unfold:unfoldingView,tiling})[mode](w,h)
   svg.innerHTML=`<g transform="translate(${pan.join(' ')})">${diagram}</g>`
   $('scale').textContent=Math.round(100*zoom)+'%'
 }
@@ -522,11 +688,25 @@ function togglePlay(delay=0) {
   }
   frame=requestAnimationFrame(tick)
 }
-function setMode(v) {
+function surfaceControls() {
+  const flat=!!result?.model.tiles
+  $('manual').hidden=$('solve').disabled || mode!=='pair' && !(flat && ['overlay','tiling'].includes(mode))
+  $('unfoldHint').textContent=flat ? 'Layers overlap · Drag to rotate · Dashes mark folds' :
+    'Drag to rotate · Dots mark hidden cuts · Dashes mark folds'
+  $('showFrame').disabled=flat || mode!=='pair'
+  $('showTarget').disabled=mode!=='pair' && mode!=='overlay'
+  $('showJoints').disabled=flat || mode==='tiling'
+  $('showLabels').disabled=flat || mode==='tiling' || mode==='unfold'
+  $('editLabel').textContent=flat?'Edit tiles':'Edit dissection'
+  $('tileHint').hidden=!flat || editingCuts || mode==='tiling'
+  $('tileHint').textContent=mode==='overlay' ?
+    (result?.model.family==='p1'?'Hover to match translated regions':'Hover to match regions · Stripes mark flips') :
+    (result?.model.family==='pgg'?'Match arrows · Rings mark cone points':'Matching arrows show how the edges join')
+}
+function setMode(v,keepEditing=false) {
   stop()
-  toggleEdits(false)
+  toggleEdits(keepEditing)
   mode=v
-  $('manual').hidden=mode!=='pair' || $('solve').disabled
   direction=1
   const unfolding=mode==='unfold'
   select('modes',mode)
@@ -538,15 +718,13 @@ function setMode(v) {
   $('time').setAttribute('aria-label',unfolding?'Unfolding position':'Hinging position')
   $('tilePanel').hidden=mode!=='tiling'
   $('time').value=0
-  $('showFrame').disabled=$('showTarget').disabled=mode!=='pair'
-  $('showJoints').disabled=mode==='tiling'
-  $('showLabels').disabled=mode==='tiling' || unfolding
+  surfaceControls()
   home()
   if (unfolding && !matchMedia('(prefers-reduced-motion: reduce)').matches) togglePlay(1200)
 }
 function home() { zoom=1; pan=[0,0]; orbit=[0,0]; registration=null; draw() }
-group('modes',setMode)
-group('which',v=>{ side=+v; home() })
+group('modes',v=>setMode(v,editingCuts && !!result.model.tiles && v!=='unfold'))
+group('which',v=>{ side=+v; selected=null; editButtons(); home() })
 $('play').onclick=()=>togglePlay()
 $('reverse').onclick=()=>{ stop(); direction*=-1; togglePlay() }
 $('time').oninput=()=>{ stop(); direction=1; draw() }
@@ -578,8 +756,9 @@ $('less').onclick=()=>magnify(.8)
 $('more').onclick=()=>magnify(1.25)
 // Manual edits keep the initial registration until Done, including the
 // original targets. Both views use one candidate model on every move.
-const defaultHint='Drag a point or click an edge to bend it'
-function editHint(text=defaultHint,warning=false) {
+function editHint(text,warning=false) {
+  text??=result?.model.tiles ? 'Drag corners or bends · Click an edge to split' :
+    'Drag a point or click an edge to bend it'
   $('editHint').textContent=text
   $('editHint').classList.toggle('warning',warning)
 }
@@ -598,6 +777,41 @@ function useTargets(next,n) {
   inputs()
   registration=null
 }
+$('lift').onclick=()=>{
+  if (beforeLift) {
+    const saved=beforeLift
+    beforeLift=null
+    resetEdits()
+    for (const key of ['family','bends','weight']) $(key).value=saved[key]
+    $('clear').checked=saved.clear
+    $('weight').oninput()
+    $('bends').oninput()
+    useTargets(saved.shapes,saved.count)
+    setMode('pair')
+    finish(saved.result)
+    return
+  }
+  showProgress(0)
+  $('optimizing').textContent='Checking double cover…'
+  runWorker({lift:result.model},finishLift)
+}
+function finishLift(lifted) {
+  if (!lifted) {
+    showProgress(null)
+    $('liftNote').textContent='No exact noncrossing pair found for this double cover. Try Spool ↔ Bow in Examples.'
+    return
+  }
+  beforeLift={...snapshot(),family:$('family').value,bends:$('bends').value,
+    weight:$('weight').value,clear:$('clear').checked}
+  resetEdits()
+  $('family').value='envelope'
+  $('bends').value=-1
+  $('bends').oninput()
+  $('clear').checked=false
+  useTargets(lifted.polygons.map((poly,i)=>({name:'Lift '+letters[i],poly})),2)
+  setMode('pair')
+  finish(lifted.fit)
+}
 $('adopt').onclick=()=>{
   if (gesture) return
   past.push(snapshot())
@@ -614,6 +828,7 @@ $('adopt').onclick=()=>{
 function toggleEdits(on) {
   gesture=selected=registration=null
   editingCuts=on
+  surfaceControls()
   $('tweak').hidden=on
   $('tools').hidden=!on
   delete $('stage').dataset.action
@@ -625,12 +840,20 @@ function resetEdits() {
   toggleEdits(false)
   draw()
 }
-$('tweak').onclick=()=>{ toggleEdits(true); draw() }
+$('tweak').onclick=()=>{
+  toggleEdits(true)
+  if (mode==='tiling') home()
+  else draw()
+}
 $('done').onclick=()=>{ toggleEdits(false); draw() }
 
 function editHandles(model,maps,scale) {
   const expanded=manual.expand(model)
-  const {points,edges}=manual.controls(expanded)
+  let {points,edges}=manual.controls(expanded)
+  if (mode==='tiling') {
+    points=points.filter(p=>p.side===side)
+    edges=edges.filter(e=>e.side===side)
+  }
   handles={expanded,scale,points,edges}
   edges.forEach(edge=>{
     edge.p=maps[edge.side](edge.p)
@@ -639,7 +862,7 @@ function editHandles(model,maps,scale) {
   const dense=points.length>90
   const circles=points.map(item=>{
     const [x,y]=item.p=maps[item.side](item.p)
-    const hinge=item.kind==='hinge',hub=item.kind==='junction'
+    const hinge=item.kind==='hinge',hub=item.kind==='junction' || item.kind==='corner'
     const active=item.key===selected?.key
     const r=hinge?6:hub?5:dense?2.35:3.8
     return `<circle class="${active?'linked':''}" data-key="${item.key}" data-kind="${item.kind}"
@@ -647,7 +870,10 @@ function editHandles(model,maps,scale) {
       stroke="${hub?'var(--on-accent)':ink}" stroke-width="${dense&&!hinge?1.2:1.8}"/>`+
       (hinge?`<circle cx="${x}" cy="${y}" r="2.2" fill="${ink}"/>`:'')
   })
-  return '<g class="handles">'+circles.join('')+'</g>'
+  const segments=model.tiles ? edges.map(e=>
+    `<path data-key="edge-${e.key}" d="M${e.p}L${e.b}" stroke-width="4" stroke-linecap="round"/>`
+  ).join('') : ''
+  return '<g class="handles">'+segments+circles.join('')+'</g>'
 }
 function hitEdit(e) {
   const box=$('drawing').getBoundingClientRect()
@@ -672,14 +898,21 @@ function hitEdit(e) {
 function hoverEdit(e) {
   const hit=hitEdit(e)
   $('stage').dataset.action=hit?.kind==='edge'?'edge':hit?'point':''
+  const key=hit?.kind==='edge' && hit.key ? 'edge-'+hit.key : hit?.key || selected?.key
   for (const el of $('drawing').querySelectorAll('[data-key]'))
-    el.classList.toggle('linked',el.dataset.key===(hit?.key || selected?.key))
+    el.classList.toggle('linked',el.dataset.key===key)
 }
 function previewEdit(model) {
   const charts=model && g.construct(model)
   if (!charts) return null
   const {refs,weight}=gesture
   return {nets:g.develop(charts,model),fit:solver.evaluate(model,charts,refs,weight,true)}
+}
+function dragHint(point) {
+  if (point.kind==='hinge') return 'Reshape both nets · Shift locks shear'
+  if (point.kind==='corner') return result.model.family==='p1' ?
+    'Reshape tiles · Shift locks shear' : 'Reshape tiles · Shift locks offset'
+  return 'Linked points move together'
 }
 function startEdit(e) {
   const hit=hitEdit(e)
@@ -690,13 +923,14 @@ function startEdit(e) {
   const {expanded,scale}=handles
   const adding=hit.kind==='edge'
   const model=adding ? manual.insert(expanded,hit,hit.t) : expanded
-  const point=adding ? {...hit,kind:'bend',key:[hit.tree,hit.branch,hit.index].join('-')} : hit
+  if (!model) { editHint('Choose a point farther from the endpoint',true); return true }
+  const point=adding ? {...hit,kind:'bend',key:hit.key??[hit.tree,hit.branch,hit.index].join('-')} : hit
   const {polygons,weight}=options()
   selected=point
   gesture={point,model,scale,id:e.pointerId,start:[e.clientX,e.clientY],angle:registration[hit.side].angle,
     refs:solver.targets(polygons),weight,adding,delta:[0,0]}
   if (adding) gesture.preview=previewEdit(model)
-  editHint(point.kind==='hinge'?'Reshape both nets · Shift locks shear':'Linked points move together')
+  editHint(dragHint(point))
   $('stage').setPointerCapture(e.pointerId)
   e.preventDefault()
   draw()
@@ -707,7 +941,8 @@ function moveEdit(e) {
   const d=mul(rotate(sub([e.clientX,e.clientY],start),-angle),1/scale)
   const attempt=v=>previewEdit(manual.move(model,point,v,e.shiftKey))
   let preview=attempt(d)
-  editHint(preview?'Linked points move together':'At the limit of a valid dissection',!preview)
+  editHint(preview ? dragHint(point) :
+    model.tiles?'At the limit of a simple tile':'At the limit of a valid dissection',!preview)
   if (preview) gesture.delta=d
   else {
     // Stop near the constraint even when a fast drag skipped over it.
@@ -771,7 +1006,7 @@ $('forward').onclick=()=>historyEdit(future,past)
 $('removeBend').onclick=()=>{
   if (gesture || !selected) return
   const model=manual.remove(handles.expanded,selected)
-  if (!model) return editHint('Removing this bend would cross a cut',true)
+  if (!model) return editHint(result.model.tiles?'Removing this bend would cross an edge':'Removing this bend would cross a cut',true)
   selected=null
   commitEdit(model)
   editHint()
@@ -807,14 +1042,18 @@ $('stage').onpointermove=e=>{
     draw()
   } else if (editingCuts) {
     if (!gesture) hoverEdit(e)
-  } else if (mode==='pair') {
+  } else if (mode==='pair' || mode==='overlay') {
     const i=e.target.dataset.piece
     for (const p of $('drawing').querySelectorAll('.part'))
       p.classList.toggle('dim',i!=null && p.dataset.piece!==i)
   }
 }
 $('stage').onlostpointercapture=()=>{ dragging=null }
-$('stage').onpointerleave=()=>document.querySelectorAll('.dim').forEach(p=>p.classList.remove('dim'))
+$('stage').onpointerleave=()=>{
+  $('drawing').querySelectorAll('.dim').forEach(p=>p.classList.remove('dim'))
+  if (editingCuts && !gesture) for (const el of $('drawing').querySelectorAll('[data-key]'))
+    el.classList.toggle('linked',el.dataset.key===selected?.key)
+}
 for (const [name,button] of [['options','view'],['metrics','data']]) {
   const toggle=open=>{
     $(name).hidden=!open

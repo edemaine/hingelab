@@ -91,4 +91,39 @@ function Examples(g) {
          545,245 557,210 576,166`)),
   ]
 }
-if (typeof module!=='undefined') module.exports=Examples
+// Original gallery designs. All coordinates come from paired paths.
+function SurfaceExamples(g) {
+  const {add,mul}=g
+  const titles={p3:['Honeycomb','Spinner'],p4:['Kite net','Crown'],p6:['Sail','Fin'],
+    p1:['Steps','Ribbon'],pg:['Wave','Hook'],pgg:['Spool','Bow']}
+  return Object.entries(titles).map(([family,names])=>{
+    const model=g.tiles.seed(family)
+    if (family==='pgg') {
+      // Square periods permit a quarter turn between the two lifted nets.
+      model.tiles=[
+        {offset:.15,paths:[[[.12,-.03]],[[-.08,-.11]],[[-.07,.04]]]},
+        {offset:-.29,paths:[[[.08,-.11]],[[-.06,.10]],[[.03,.06]]]}
+      ]
+    } else if (model.tiles) {
+      model.logWidth=.5
+      model.shear=family==='p1'?.18:0
+      model.tiles.forEach((t,i)=>{
+        t.offset=family==='p1'?0:i?.24:-.14
+        t.paths[0]=i ? [[.08,.24],[-.08,.24]] : [[-.05,.16],[.07,-.12]]
+        t.paths[1]=i ? [[.15,.02],[-.08,-.03]] : [[-.12,-.05],[-.12,.05]]
+      })
+    } else {
+      const H=g.frame(model)
+      model.trees.forEach((tree,i)=>{
+        if (!i && family==='p3') return
+        const c=tree.spine[0]=add(mul(tree.spine[0],.78),mul(H[i],.22))
+        tree.arms=H.map((h,j)=>[add(mul(add(c,h),.4),mul(H[(j+(i?1:2))%3],.2))])
+      })
+    }
+    return {names,model,angles:[0,0],original:true}
+  })
+}
+if (typeof module!=='undefined') {
+  module.exports=Examples
+  module.exports.surfaces=SurfaceExamples
+}

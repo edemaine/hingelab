@@ -51,8 +51,8 @@ function Recognize(g) {
 
   function peel(paths) {
     const arms=[],hubs=[]
-    for (let i=0;i<4;i++) {
-      const a=paths[i],b=paths[(i+3)%4],arm=[]
+    for (let i=0;i<paths.length;i++) {
+      const a=paths[i],b=paths.at(i-1),arm=[]
       while (a.length>1 && b.length>1) {
         const p=a[1],q=b.at(-2)
         if (close(p,q)) {
@@ -74,6 +74,11 @@ function Recognize(g) {
       if (!arm.length) return
       hubs.push(arm.pop())
       arms.push(arm)
+    }
+    if (arms.length===3) {
+      if (hubs.every(p=>close(p,hubs[0])) && paths.every(p=>p.length===1))
+        return {arms,spine:[hubs[0]]}
+      return
     }
     // After removing the four half-turn pairs, either nothing remains
     // (a star), or the opposite paths must trace one spine in reverse.
@@ -109,7 +114,16 @@ function Recognize(g) {
       }
     }
     candidates.sort((a,b)=>a.index-b.index)
-    const buckets=new Map(),out=[]
+    const out=[]
+    for (const h of parallelograms(candidates)) {
+      const t=recover(poly,h,side)
+      if (t) out.push(t)
+    }
+    return out
+  }
+
+  function* parallelograms(candidates) {
+    const buckets=new Map()
     // Opposite hinge pairs have the same midpoint. Hash the diagonal
     // sums and check adjacent bins to tolerate rounded coordinates.
     for (let k=2;k<candidates.length;k++) for (let i=0;i<k-1;i++) {
@@ -122,8 +136,7 @@ function Recognize(g) {
           const h=[a,i,b,k].map(j=>candidates[j])
           if (!close(add(h[0].p,h[2].p),add(h[1].p,h[3].p))) continue
           for (let r=0;r<4;r++) {
-            const t=recover(poly,h,side)
-            if (t) out.push(t)
+            yield h.slice()
             h.push(h.shift())
           }
         }
@@ -131,6 +144,36 @@ function Recognize(g) {
       const key=x+','+y
       if (!buckets.has(key)) buckets.set(key,[])
       buckets.get(key).push([i,k])
+    }
+  }
+
+  // In a fundamental polygon the four path endpoints span the whole
+  // tile area. Read offsets in that frame, then regenerate and verify the
+  // complete outline, including glide and half-turn identifications.
+  function domains(poly,family) {
+    const n=poly.length,out=[]
+    for (const h of parallelograms(poly.map((p,index)=>({p,index})))) {
+      const [a,b,c,d]=h
+      const u=sub(b.p,a.p),v=sub(d.p,a.p),w=norm(u)
+      if (Math.abs(cross(u,v)-2)>1e-7) continue
+      const s=dot(u,v)/(w*w)
+      function offsets(start,end,half=false) {
+        const len=(end.index-start.index+n)%n
+        const points=Array.from({length:len+1},(_,j)=>poly[(start.index+j)%n])
+        if (end===a) points.reverse()
+        const count=half ? Math.floor(len/2) : len-1
+        const delta=mul(sub(points.at(-1),points[0]),(half?.5:1)/(count+1))
+        return points.slice(1,count+1).map((p,j)=>{
+          const error=sub(sub(p,points[0]),mul(delta,j+1))
+          return [dot(error,u)/(w*w),cross(u,error)/2]
+        })
+      }
+      const paths=[offsets(a,b),offsets(d,a,family==='pgg')]
+      if (family==='pgg') paths.push(offsets(b,c,true))
+      const tile={paths,offset:family==='p1'?0:s}
+      const metric={family,logWidth:Math.log(w),shear:family==='p1'?s:0}
+      const net=g.tiles.domain(metric,tile)
+      if (net && align(net.outline,poly)) out.push({tile,metric})
     }
     return out
   }
@@ -178,6 +221,37 @@ function Recognize(g) {
     }
     return peel(hinges.map((h,i)=>path(h,hinges[(i+1)%4])))
   }
-  return {infer,align,corners,partner}
+  // The acute vertices of the base triangle are visible corners of the
+  // outline. Their positions determine the third hinge, which can sit
+  // inside a straight segment when its cone angle is π.
+  function triangle(input,side,H) {
+    const poly=side ? input.map(([x,y])=>[x,-y]).reverse() : input
+    const n=poly.length,out=[],edge=sub(H[2],H[1])
+    for (let i=0;i<n;i++) for (let j=0;j<n;j++) {
+      const v=sub(poly[j],poly[i])
+      if (Math.abs(norm(v)-norm(edge))>1e-7) continue
+      const angle=Math.atan2(cross(v,edge),dot(v,edge))
+      const ps=poly.map(p=>add(H[1],g.rotate(sub(p,poly[i]),angle)))
+      let k=-1
+      for (let a=j;a<(i<j?i+n:i);a++) {
+        const p=ps[a%n],q=ps[(a+1)%n]
+        if (close(p,H[0])) { k=a; break }
+        if (!close(q,H[0]) && dot(p,q)<0 && Math.abs(cross(p,q))<1e-7*norm(sub(q,p))) { k=a+.5; break }
+      }
+      if (k<0) continue
+      const indices=[k%n,i,j]
+      const paths=indices.map((start,r)=>{
+        let end=indices[(r+1)%3]
+        if (end<=start) end+=n
+        const path=[H[r]]
+        for (let a=Math.floor(start)+1;a<end;a++) path.push(g.transfer(ps[a%n],r,H))
+        return path.concat([H[(r+1)%3]])
+      })
+      const tree=peel(paths)
+      if (tree) out.push(tree)
+    }
+    return out
+  }
+  return {infer,align,corners,partner,triangle,domains}
 }
 if (typeof module!=='undefined') module.exports=Recognize

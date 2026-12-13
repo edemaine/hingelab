@@ -17,13 +17,46 @@ with the result before and after selecting **Require clear motion**. Try
 input. **Optimize shapes** keeps the current design if it satisfies the settings
 and the search finds no better fit.
 
+### Choose a surface
+
+**Automatic · hinged** searches the first five families. **All tile-makers**
+also considers the last three, unless **Require clear motion** is checked.
+You can select a specific surface to compare fits. The group column gives
+the group used to generate the tiling. A particular design can have extra
+symmetries.
+
+| Surface | Group | Result | Example |
+| --- | --- | --- | --- |
+| Tetramonohedron | p2 | 4 hinged pieces | Square ↔ Triangle |
+| Rectangle envelope | p2 | 4 hinged pieces | Lobster ↔ Fish |
+| Doubled equilateral triangle | p3 | 3 hinged pieces | Honeycomb ↔ Spinner |
+| Doubled 45°–45°–90° triangle | p4 | 3 hinged pieces | Kite net ↔ Crown |
+| Doubled 30°–60°–90° triangle | p6 | 3 hinged pieces | Sail ↔ Fin |
+| Flat torus | p1 | Translated regions | Steps ↔ Ribbon |
+| Flat Klein bottle | pg | Regions with possible flips | Wave ↔ Hook |
+| Projective plane with two π-cone points | pgg | Regions with possible flips | Spool ↔ Bow |
+
+The six new pairs starting with Honeycomb ↔ Spinner are original
+[HingeLab examples](examples.js). Try **Spool ↔ Bow → Overlay**, then
+**Try double cover** and open hinge 3. The larger shapes each contain
+one original tile and one reflected copy.
+
+**Custom triangle** accepts two angles in degrees, with all three angles
+at least 1°. The solver holds those angles fixed. This mode is separate
+from the tile-maker search and has no tiling guarantee.
+
+### Export
+
 **Export SVG** saves the current view. Click the surface name for a JSON
 download with raw coordinates, both cut graphs, piece polygons in chain
 order, the basis, the input and the fit. In JSON, indices start at zero.
 The nets are in physical coordinates before the independent display
 rotations. Each piece starts at its own hinge. The two vertex lists for a
 piece have opposite traversal order. The dimensions are in units in which
-each net has area 2.
+each net has area 2. For tile pairs, the JSON includes the domain paths,
+periods and candidate overlay maps from B to A. Each map is given by its
+origin and two matrix columns. Some bounding boxes meet without an actual
+intersection.
 
 ## Manual editing
 
@@ -34,10 +67,25 @@ corners of the triangle move. Drag one of those corners to edit the same cut
 from the other side. Click or drag an edge to add a bend. Select a bend
 and use **Remove bend** or Delete to straighten the path through it.
 
-The white rings control the shared hinge parallelogram. Dragging one changes
+In four-piece designs the white rings control the shared hinge parallelogram. Dragging one changes
 both silhouettes while preserving their areas and keeping the centers of the
 parallelograms fixed. Hold Shift to lock the shear, for example to keep the
-lobster and fish on a rectangle envelope. Drag away from edges to pan.
+lobster and fish on a rectangle envelope. Triangle designs let you drag
+the Y junctions and bends with the three hinges fixed. Drag away from
+edges to pan.
+
+For the torus, Klein bottle and projective plane, choose **Edit tiles**
+in **Tiles**, **Overlay** or **Tiling**. Hover over an edge to find its
+mate. Drag a white bend on either copy. Click or drag an edge to add a
+pair of bends. Removing one removes its mate. The other tile keeps its
+own boundary paths.
+
+Drag a purple corner to change the shared width and height while keeping
+both areas fixed. The torus also shares the shear. On the Klein bottle
+and projective plane, each tile has its own horizontal offset. Hold Shift
+to keep the shear or offset fixed. In **Tiling**, edit the highlighted
+copy and switch between A and B to choose a tile. All copies update as
+you drag. The rings on the projective plane mark fixed half-turn centers.
 
 During editing, the original targets stay in place. Errors use the best
 alignment found for the current outlines. **Done** applies that alignment
@@ -47,7 +95,7 @@ Ctrl/Cmd+Shift+Z) remain available in the editor until a new search or
 example. Escape cancels the current drag.
 
 Every displayed edit must pass the embedding and area checks in both nets.
-The planar motion check runs on release. Search settings such as **Require
+For hinged designs the motion check runs on release. Search settings such as **Require
 clear motion** apply to optimization. Leave **Bends per edge** on **Auto**
 to refine a hand-edited design with unequal bend counts or a bent spine.
 
@@ -100,12 +148,11 @@ disk, both trees to be noncrossing on the surface, and their union to give
 a chain with the desired hinge incidences. Optimize shape error, optionally
 subject to a motion constraint.
 
-The prototype restricts this to four cone points of angle π, each a leaf
-in both trees. That includes rectangle envelopes and tetramonohedra.
+HingeLab uses three or four cone points, each a leaf in both trees.
 The optimizer works directly in two plane charts. Only the unfolding view
 needs the 3D realization.
 
-### A shared parallelogram with two independent trees
+### Four hinges on a parallelogram
 
 The hinges correspond to the **4-base** in Jin Akiyama and Kiyoko Matsunaga’s
 [algorithm for folding Conway tiles](https://www.jstage.jst.go.jp/article/ipsjjip/28/0/28_750/_article).
@@ -156,8 +203,11 @@ same period lattice.
 Jin Akiyama classified [convex tile-makers](https://doi.org/10.1080/00029890.2007.11920450),
 polyhedra whose every net tiles the plane. Stefan Langerman and Andrew
 Winslow [extended the classification to closed surfaces](https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf).
-For the two families in HingeLab, the hinge coordinates give a direct
-construction of both tilings.
+[tiles.js](tiles.js) implements one construction for each of the eight
+families. The parametrizations cover a subset of possible developments.
+
+**Four hinges.** For the tetramonohedron and rectangle envelope, the hinge
+coordinates give a direct construction of both tilings.
 
 Let L be the integer span of u and v. The group consists of
 `p ↦ ±p + 2ℓ` with ℓ in L. The half-turn centers are L. The two copies
@@ -186,16 +236,81 @@ numerical tolerance of 1e−10 on the reduced dot product. The envelope-only
 numerical search starts with s = 0 and keeps it fixed. Recognition and
 refinement can also use other marked bases of a rectangular lattice.
 
+### Three hinges on a doubled triangle
+
+Use a triangle of area 1, with one Y-shaped cut tree on each sheet. Both
+trees have the corners as leaves. Each arm can bend independently inside
+its sheet. This is a restricted form of the doubled triangle construction
+illustrated in [Akiyama, Demaine and Langerman, Fig. 6a](https://arxiv.org/pdf/1803.01172#page=7).
+
+For each side, reflect the path between its endpoints in that side.
+This gives a flap of the opposite sheet. The three reflected paths form
+one rim. Exchange the two trees to get the other rim and reverse the
+second chart's orientation. The two reflections compose to a rotation
+on each piece. The 3D view rotates each flap about its base. The hinges
+match at closure even when the two sheets occupy the same plane.
+
+At a corner of angle α the cone angle is 2α, so the hinge turns through
+2π − 2α. The copies of the corresponding arm on the rim match by rotation
+through 2α. For p3, p4 and p6 the orders of these rotations are (3,3,3),
+(2,4,4) and (2,6,3). Equivalently, reflect the triangle in its sides to
+tessellate the plane, and take the orientation-preserving subgroup. Each
+copy of a net retains one triangle and takes its three flaps from neighboring
+triangles. Each neighboring triangle contributes its entire Y partition
+exactly once.
+
+### Tile pairs on other closed surfaces
+
+**Tiles** shows the edge identifications of two fundamental polygons.
+The optimizer varies their boundary paths independently with the same
+surface metric. Put wh = 2. Start with a parallelogram of width w and
+height h. Replace each independent side or half-side by a polygonal path
+and generate its mate by the indicated isometry. Require a simple outline.
+
+* **Torus.** Translate by (w,0) and (sw,h). Both polygons share w and s.
+* **Klein bottle.** Use the horizontal translation and the glide
+  G(x,y) = (w−x,y+h). Each polygon can choose its own bottom left corner
+  (−sw/2,0). The top left corner is (sw/2,h).
+* **Projective plane.** Keep G. Pair each lateral half-path by a half-turn
+  about (0,h/2) or (w,h/2). The two centers become the two π-cone points.
+
+The periods are the two torus vectors, (w,0) and (0,2h) for pg, and
+(2w,0) and (0,2h) for pgg. Each cell has respectively 1, 2 or 4 copies.
+The paired boundaries cancel and the total area equals the cell area.
+
+**Overlay** uses each group element f to match A ∩ f(B) with f⁻¹(A) ∩ B.
+These regions partition both tiles up to boundaries. Stripes indicate a
+change of orientation. Hover to highlight the correspondence, which may
+include several disconnected regions. No chain is assumed.
+
+### From the projective plane to a hinged envelope
+
+The reversible dissection theorem assumes a sphere. A cut graph opening
+a nonspherical closed surface to a disk must carry essential loops. If
+two such graphs met only at noncrossing contacts, one could perturb them
+apart. Then the second would lie in the first graph's disk complement,
+where all loops contract. This obstructs the direct two-tree construction.
+
+For pgg, the orientation-preserving subgroup is generated by the two
+periods and a half-turn. Its quotient is a doubly covered w × h rectangle.
+**Try double cover** joins each tile T to G(T) along their shared seam.
+The resulting polygons have area 4 before normalization. The app checks
+simplicity, recognizes the two p2 rims, tries their cyclic registrations,
+and requires an exact fit within numerical tolerance and two noncrossing
+trees. Spool ↔ Bow uses a square period cell so the hinge frames can differ
+by a quarter turn. Hinging applies to the doubled shapes. A failed test
+does not rule out other seams or registrations.
+
 ### Unfolding in 3D
 
 The **Unfolding** tab animates two copies of the same surface in sync.
 Scrub from Folded to Flat, reverse playback, or drag to rotate both copies.
 When folded, solid white lines trace visible cuts and gray dots trace
-hidden cuts. Each cut tree becomes a net boundary. Dashed lines mark folds
+hidden cuts. Each cut graph becomes a net boundary. Dashed lines mark folds
 inside the colored pieces. Use **View** to hide either overlay.
 **Fit to view** resets the camera.
 
-For a positively oriented reduced basis a,b, set
+For the four-hinge surfaces, take a positively oriented reduced basis a,b and set
 `4Z² = a·b`, `4X² = |a|² − a·b`, and `4Y² = |b|² − a·b`.
 The lattice point ia + jb maps to
 `((−1)^i X, (−1)^j Y, −(−1)^(i+j) Z)`. The four parity classes give
@@ -209,6 +324,32 @@ also subdivides at the colored piece boundaries, keeping coplanar neighbors
 together. Starting at one panel, propagate rigid rotations along the shared
 edges, scaling each exterior dihedral angle to zero. The two root frames
 rotate to match the orientations in the dissection view.
+
+#### Folding the torus, Klein bottle and projective plane
+
+Try **Wave ↔ Hook**. Both copies of the Klein bottle open from the same
+square tube. The colors track strips of paper. The folded surface has
+overlapping layers, so distinct points can coincide in space. The edge
+pairings in **Tiles** specify which points are actually glued.
+
+To fold a tile with rectangular periods, fold x back and forth between
+0 and w/2. This identifies x with both x+w and w−x. For the torus and
+Klein bottle, wrap y around a square of perimeter h. For the projective
+plane, follow two sides of that square and retrace them. This identifies
+y with h−y as well, closing both half-turn pairings.
+
+A sheared torus needs one preliminary pleat. Choose a reduced basis a,b
+with a·b positive and let n be the unit normal to a−b with
+d = n·a = n·b > 0. Fold back the last fraction (1−r)/2 of each interval of
+length d along n, where `r² = 1 − (a·b)/d²`. This replaces the common
+normal component d of the two periods by rd, making them perpendicular.
+The reduced basis guarantees a real r since
+`d² − a·b = (|a|² − a·b)(|b|² − a·b)/|a−b|²`.
+
+Unfolding reverses these stages. During each stage the cross section is a
+polygonal chain whose segments rotate to horizontal while keeping their
+lengths. The other direction stays fixed. Each net remains connected and
+its panels stay rigid throughout.
 
 This animation can self-intersect in 3D. **Require clear motion** checks
 only the separate planar hinged motion.
@@ -234,7 +375,8 @@ parameter limits can still exclude extremely thin examples.
 ## Recovering cuts from outlines
 
 Given just the polygon coordinates, [recognize.js](recognize.js) tries to
-invert the construction before starting numerical optimization.
+invert the construction before starting numerical optimization. For four
+hinges it proceeds as follows.
 
 1. Normalize each outline to area 2. Try the midpoint of each straight
    boundary segment and any marked straight-through vertices as possible
@@ -254,6 +396,13 @@ This works in either order on all three animal pairs, even with the hinge
 markers removed. It can miss a hinge hidden off-center in a straight
 segment or fail on rounded coordinates. A failed recognition attempt says
 nothing about whether a solution exists.
+
+For a doubled triangle, two marked corners determine the third hinge.
+The solver reflects all three rim paths back into one triangle and checks
+that the paired arms end at one hub. It tries both handednesses for the
+30°–60°–90° triangle. For tile pairs it looks for four boundary corners
+spanning a parallelogram of area 2, reconstructs the side pairings, and
+checks the complete outline and shared metric.
 
 ## Objective and search
 
@@ -280,17 +429,21 @@ after removing infinitesimal translation and rotation.
 The solver first checks the current design and then tries boundary
 recognition. A compatible match at every corner ends the search. Otherwise
 the solver refines a copy of the current design, including individual
-bend coordinates. It also tries all nine tree pairs, analytic Dudeney seeds
+bend coordinates. For four hinges it tries all nine tree pairs, Dudeney seeds
 in both orders, and any quadrilateral seeds. Decreasing-step coordinate
 search refines the leading candidates with up to eight bends per edge,
 then tries higher requested limits on the leader. Numerical search bounds
 |log w| by 0.85 and |s| by 2. Neither phase optimization nor the search
-over designs is guaranteed globally optimal.
+over designs is guaranteed globally optimal. For the other families the
+search starts from several Y junctions or period lengths, then adds
+bends to the two most promising candidates. The torus search bounds |s|
+by 2. The nonspherical families bound w between √2 exp(−1.2) and
+√2 exp(1.2).
 
 ## Motion as a univariate problem
 
 [HingeLab’s motion check](motion.js) tests one schedule for each opening.
-Open a chosen hinge and index the resulting chain from 0 to 3. Turn all
+For four pieces, open one hinge and index the resulting chain from 0 to 3. Turn all
 three joints at the same rate through −π. Up to an overall rigid motion,
 piece j rotates by −jθ, with θ from 0 to π. Its position follows by adding
 the preceding rotated hinge vectors. This keeps three joints connected
@@ -317,7 +470,16 @@ derivative roots, then bisects in floating point. It is a numerical screen,
 not a certified predicate. Contacts are allowed and there is no allowance
 for material thickness or pin radius.
 
-**Require clear motion** tries all four openings as needed. In addition to
+For three pieces, each joint turns through the same fraction of its
+total angle. For the three triangle tile-makers use θ from 0 to π/d,
+with d = 2 for p4 and d = 3 for p3 and p6. The cumulative rotation rates
+are integers of magnitude at most 9. The same substitution with
+tan(θ/2) = x tan(π/(2d)) gives polynomials of degree at most 18.
+Custom angles can have incommensurable rates. The checker approximates
+each exponential by a degree-18 Taylor expansion on each eighth of the
+motion, then uses the same numerical root and overlap tests.
+
+**Require clear motion** tries all openings as needed. In addition to
 screening finalists, it interpolates their parameters toward simpler seeds
 and tests each intermediate design independently. Only one opening has to
 pass. A failed check says nothing about asynchronous joint schedules.
@@ -327,7 +489,7 @@ pass. A failed check says nothing about asynchronous joint schedules.
 These are proposed problems, without a claim of novelty.
 
 1. **What is the cost of motion?** Compare the optimum endpoint error with
-   the optimum admitting an equal-rate path, then with the optimum over
+   the optimum admitting a synchronous path, then with the optimum over
    independent monotone joint schedules. Can the ratio be unbounded for
    positive endpoint error, or the additive gap bounded away from zero?
    For a fixed opening, half-angle variables give a three-dimensional
@@ -345,14 +507,14 @@ These are proposed problems, without a claim of novelty.
    least-squares bound for that correspondence. Can one bound whole
    intervals of correspondences tightly enough for branch and bound?
    How does the required number of bends grow with the desired error?
-4. **Which other tile-makers support a hinge theorem?** The doubled
-   equilateral, right isosceles and 30–60–90 triangles suggest three-hinge
-   versions with unequal turn angles. [Langerman and Winslow](https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf)
-   also list flat tori, flat Klein bottles, and projective planes with two
-   π-cone points. These are outside the sphere hypothesis. Cutting such
-   a surface to a disk generally needs cycles. What combinatorial conditions
-   on two cut graphs yield a single chain, and which pieces would require
-   reflection? Tiling alone does not supply the reversible dissection.
+4. **When does the double cover work?** Characterize the pairs of pgg
+   domains whose lifts have noncrossing trees. Is there an efficient
+   criterion for choosing the seam? Which pairs require a square metric?
+   Can one optimize the original pair subject to a clear motion upstairs?
+5. **What changes if pieces can flip?** For two disk developments on a
+   common nonspherical surface, an overlay matches regions by isometries.
+   Can we recognize when these regions admit a single hinged chain?
+   How few reflections suffice if we can choose both cut graphs?
 
 ## License
 

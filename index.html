@@ -49,6 +49,8 @@
         <button data-value="1">One shape</button><button data-value="2" class="active">Two shapes</button>
       </div>
       <div id="inputs"></div>
+      <button class="outline" id="lift" hidden>Try double cover</button>
+      <p id="liftNote" role="status" hidden></p>
       <button class="outline" id="adopt" hidden>Use both as targets</button>
       <p id="credit" hidden><a target="_blank" rel="noopener"></a></p>
       <p id="singleNote" hidden>Only A is fitted. B is a compatible partner generated from the same surface.</p>
@@ -57,10 +59,32 @@
       <h2>Search settings</h2>
       <label for="family">Surface</label>
       <div class="select"><i data-icon="surface"></i><select id="family">
-        <option value="auto">Automatic</option>
-        <option value="envelope">Rectangle envelope</option>
-        <option value="tetra">Tetramonohedron</option>
+        <option value="auto">Automatic · hinged</option>
+        <option value="all">All tile-makers</option>
+        <optgroup label="Four hinged pieces">
+          <option value="envelope">Rectangle envelope</option>
+          <option value="tetra">Tetramonohedron</option>
+        </optgroup>
+        <optgroup label="Three hinged pieces">
+          <option value="p3">Equilateral triangle</option>
+          <option value="p4">45°–45°–90° triangle</option>
+          <option value="p6">30°–60°–90° triangle</option>
+        </optgroup>
+        <optgroup label="Hinged · no tiling guarantee">
+          <option value="custom">Custom triangle</option>
+        </optgroup>
+        <optgroup label="Tile pairs · experimental">
+          <option value="p1">Flat torus</option>
+          <option value="pg">Klein bottle</option>
+          <option value="pgg">Projective plane</option>
+        </optgroup>
       </select><i data-icon="down"></i></div>
+      <div id="angles" hidden>
+        <label>Angle 1<input type="number" id="angleA" min="1" max="178" step="any" value="50"></label>
+        <label>Angle 2<input type="number" id="angleB" min="1" max="178" step="any" value="70"></label>
+        <label>Angle 3<output for="angleA angleB" id="angleC">60°</output></label>
+      </div>
+      <p hidden id="familyNote"></p>
       <div class="row"><label for="bends">Bends per edge</label><output id="bendCount" for="bends">Auto</output></div>
       <input id="bends" type="range" min="-1" max="13" value="-1" step="1">
       <div class="row ends" aria-hidden="true"><span>Auto</span><span>48</span></div>
@@ -77,7 +101,8 @@
   <article>
     <div class="toolbar">
       <nav id="modes" class="floating">
-        <button class="active" data-value="pair"><i data-icon="pair"></i>Dissection</button>
+        <button class="active" data-value="pair"><i data-icon="pair"></i><span id="pairLabel">Dissection</span></button>
+        <button data-value="overlay" hidden><i data-icon="pair"></i>Overlay</button>
         <button data-value="hinging"><i data-icon="play"></i>Hinging</button>
         <button data-value="unfold"><i data-icon="surface"></i>Unfolding</button>
         <button data-value="tiling"><i data-icon="tiles"></i>Tiling</button>
@@ -89,7 +114,7 @@
           <label><input type="checkbox" id="showFolds" checked>Fold lines</label>
           <label><input type="checkbox" id="showCuts" checked>Trace cuts when folded</label>
         </div>
-        <label><input type="checkbox" id="showFrame">Hinge parallelogram</label>
+        <label><input type="checkbox" id="showFrame"><span id="frameLabel">Hinge parallelogram</span></label>
         <label><input type="checkbox" id="showTarget" checked>Target outlines</label>
         <label><input type="checkbox" id="showLabels">Piece numbers</label>
         <label><input type="checkbox" id="showGrid" checked>Dot grid</label>
@@ -97,7 +122,8 @@
     </div>
     <div id="stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing" role="img"></svg></div>
     <div id="manual" class="floating">
-      <button id="tweak"><i data-icon="pencil"></i>Edit dissection</button>
+      <button id="tweak"><i data-icon="pencil"></i><span id="editLabel">Edit dissection</span></button>
+      <small id="tileHint" hidden></small>
       <div id="tools" hidden>
         <small id="editHint" role="status"></small>
         <button id="back" class="icon" title="Undo (Ctrl+Z)" aria-label="Undo edit"><i data-icon="reset"></i></button>
@@ -123,7 +149,7 @@
     <div id="tilePanel" class="floating" hidden>
       <div class="row">
         <div class="seg" id="which"><button data-value="0" class="active">Shape A</button><button data-value="1">Shape B</button></div>
-        <label><input type="checkbox" id="seams" checked>Show cuts</label>
+        <label><input type="checkbox" id="seams" checked><span id="seamLabel">Show cuts</span></label>
       </div>
     </div>
     <div class="bottom">
@@ -139,7 +165,7 @@
   </article>
 </main>
 <dialog id="gallery" aria-labelledby="galleryTitle">
-  <form method="dialog"><h2 id="galleryTitle">Example dissections</h2><button class="icon" aria-label="Close"><i data-icon="close"></i></button></form>
+  <form method="dialog"><h2 id="galleryTitle">Example designs</h2><button class="icon" aria-label="Close"><i data-icon="close"></i></button></form>
   <div id="pairs"></div>
   <p>The animals are polygonal reconstructions of published figures. The pieces can overlap during motion. <button id="showCredits">Shape credits</button></p>
 </dialog>
@@ -168,30 +194,41 @@
   <p>Follow an interior cut in the square. It becomes part of the triangle’s outline as adjacent pieces turn 180° relative to each other. The triangle’s cuts likewise form the square’s outline. This exchange makes the dissection <em>reversible</em>.</p>
   <p>Jin Akiyama, Erik D. Demaine and Stefan Langerman <a href="https://arxiv.org/abs/1803.01172" target="_blank" rel="noopener">proved that two polygons admit a reversible hinged dissection</a> exactly when they are noncrossing nets of one polyhedron. HingeLab searches for such nets on convex surfaces.</p>
   <h3>Fit the outlines</h3>
-  <p>HingeLab adjusts the hinge parallelogram and both cut trees to fit your targets. <b>Automatic</b> searches rectangle envelopes and tetramonohedra. The search runs locally when a target changes. It explores four-piece designs and can miss the best fit. Run it again to refine the result.</p>
+  <p><b>Automatic · hinged</b> searches five surfaces. Rectangle envelopes and tetramonohedra give four pieces. Doubled equilateral, 45°–45°–90° and 30°–60°–90° triangles give three. Open <b>Honeycomb ↔ Spinner</b> for a three-piece example.</p>
+  <p><b>All tile-makers</b> also searches the three experimental tile families below. <b>Require clear motion</b> limits this search to hinged designs. To explore other angles, choose <b>Custom triangle</b> and enter two angles in degrees. Tiling is unavailable for custom angles.</p>
+  <p>The search runs locally when a target changes. It can miss the best fit. Run it again to refine the result.</p>
   <p>HingeLab first checks the current design and looks for matching boundary paths that reveal the hinges and cuts. It keeps a compatible solution unless it finds a better fit. <b>Fit priority</b> weights the two squared errors.</p>
-  <p><b>Auto</b> preserves detailed cuts and tries two bends per edge on new designs. Set a numeric limit to cap bends on each arm and on the spine between junctions. Zero requires straight edges. A lower limit can rule out the original design.</p>
+  <p><b>Auto</b> preserves detailed cuts and tries two bends per edge on new designs. Set a numeric limit to cap bends on each arm and on the spine between junctions. For tile pairs it caps each independent boundary path. Zero requires straight edges. A lower limit can rule out the original design.</p>
   <h3>Read the result</h3>
   <p>Each error is the RMS distance between 64 corresponding boundary samples after area normalization and rigid alignment, as a percentage of the square root of area. Dashed outlines show the targets. Click the surface name for measurements.</p>
   <p>Drag to pan. Export SVG saves the current diagram. Download the coordinates from the surface panel.</p>
   <h3>Edit a dissection</h3>
   <p>Turn on <b>View → Hinge parallelogram</b> to see how the four hinges line up. They correspond to the 4-base in Jin Akiyama and Kiyoko Matsunaga’s <a href="https://www.jstage.jst.go.jp/article/ipsjjip/28/0/28_750/_article" target="_blank" rel="noopener">algorithm for folding Conway tiles</a>. These points become the four vertices of the folded surface.</p>
-  <p>Choose <b>Edit dissection</b>. Drag a point on a cut or outline to move all its copies. Click an edge to add a bend. Select a bend to remove it. White rings reshape the shared hinge parallelogram around its center. Hold Shift to keep its shear fixed. Drag empty space to pan.</p>
+  <p>Choose <b>Edit dissection</b>. Drag a point on a cut or outline to move all its copies. Click an edge to add a bend. Select a bend to remove it. White rings reshape the shared hinge parallelogram around its center. Hold Shift to keep its shear fixed. Triangle hinges stay fixed while you edit the two Y-shaped trees. Drag empty space to pan.</p>
   <p>Both nets must stay simple. Undo and redo work until the next search or example. Done realigns the pair to the targets. Choose <b>Use both as targets</b> to replace the original targets with your edited outlines. Motion checks update after each edit. The search settings apply when you optimize again, which can replace manual cuts.</p>
   <h3>Unfold the common surface</h3>
   <p>In <b>Unfolding</b>, watch two copies of the same polyhedron open along different cuts. Each net has its own cut tree. Solid white lines mark visible cuts and gray dots trace hidden cuts. The two trees do not cross. This construction is called <em>parcel magic</em>. Jin Akiyama, Stefan Langerman and Kiyoko Matsunaga describe it in <a href="https://arxiv.org/abs/1607.00538" target="_blank" rel="noopener">Reversible Nets of Polyhedra</a>.</p>
   <p>Try the lobster and fish to see the special case of a flat, doubly covered rectangle. The authors credit J. Akiyama and T. Tsukamoto for <a href="https://arxiv.org/pdf/1607.00538#page=7" target="_blank" rel="noopener">envelope magic</a>, which works on doubly covered polygons.</p>
   <p>Colors track the pieces. Dashes mark folds within pieces. Drag to rotate both views or use <b>Fit to view</b> to reset the camera. The 3D animation preserves panel shapes and may self-intersect.</p>
   <h3>Tile the plane</h3>
-  <p>In <b>Tiling</b>, switch between A and B. Both nets have equal area and tile by half-turns and translations. Hide the cuts to see how neighboring outlines fit together.</p>
-  <p>Both surface families belong to Jin Akiyama’s classification of <a href="https://doi.org/10.1080/00029890.2007.11920450" target="_blank" rel="noopener">convex tile-makers</a>, polyhedra whose every net tiles the plane. Stefan Langerman and Andrew Winslow <a href="https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf" target="_blank" rel="noopener">extended the classification to closed surfaces</a>.</p>
+  <p>In <b>Tiling</b>, switch between A and B. Hide the cuts to see neighboring outlines. Triangle nets tile using rotations of order three, four or six. Click the surface name for the group and translation periods.</p>
+  <p>The five hinged tile-makers come from Jin Akiyama’s classification of <a href="https://doi.org/10.1080/00029890.2007.11920450" target="_blank" rel="noopener">convex tile-makers</a>, polyhedra whose every net tiles the plane. Stefan Langerman and Andrew Winslow <a href="https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf" target="_blank" rel="noopener">extended the classification to closed surfaces</a>.</p>
+  <h3>Experiment with tile pairs</h3>
+  <p>Langerman and Winslow’s other three surfaces are the flat torus, the flat Klein bottle and a projective plane with two cone points. Cutting these surfaces open requires cycles. HingeLab fits two tiles with the same metric and shows their boundary identifications.</p>
+  <p>In <b>Tiles</b>, match arrows of the same color. Opposite edges of the torus match by translation. The Klein bottle adds a glide reflection. On the projective plane, a half-turn about each ring pairs the two halves of a side.</p>
+  <p>Try <b>Wave ↔ Hook</b> in <b>Unfolding</b>. Both copies of the Klein bottle fold into the same square tube. Scrub toward Flat to open the tube, then separate the layers. The colors track strips of paper. Paired edges meet when folded, but other parts of the surface can overlap too.</p>
+  <p><b>Overlay</b> cuts A by a tiling of B and vice versa. Hover to match regions. Stripes mark flips. One color can include several disconnected regions. These regions have no prescribed hinges.</p>
+  <p>Choose <b>Edit tiles</b> in Tiles, Overlay or Tiling. Hover over an edge to find its mate. Drag a white bend on either copy, click an edge to add a pair of bends or select one and press Delete to remove both. In Tiling, edit the highlighted copy.</p>
+  <p>Drag a purple corner to change the proportions of both tiles. Hold Shift to lock the shear on the torus or the individual tile’s offset on the Klein bottle and projective plane. Each tile keeps the same area.</p>
+  <p>Open <b>Spool ↔ Bow</b> and choose <b>Try double cover</b>. Each tile joins its glide reflection to make a larger net of a rectangle envelope. When the two larger nets have compatible cuts, you can explore their hinged dissection. Other pairs may fail this test.</p>
   <h3>Try the hinged motion</h3>
-  <p>The <b>Hinging</b> tab opens one joint and turns the other three at equal rates. HingeLab tries all four openings and selects a clear one when possible. It checks triangle overlap between animation frames using polynomial roots. This numerical test allows touching and can miss near-degenerate cases. A collision rules out only that particular motion.</p>
+  <p>The <b>Hinging</b> tab opens one joint and turns each remaining joint through the same fraction of its total turn. On a doubled triangle, a corner of angle α requires a turn of 360° − 2α. HingeLab tries every opening and selects a clear one when possible. It checks triangle overlap between animation frames using polynomial roots. This numerical test allows touching and can miss near-degenerate cases. A collision rules out only that particular motion.</p>
   <p>Require clear motion filters the finalists and tries intermediate designs between each finalist and a simpler seed. At least one opening must pass the numerical test. This may increase the shape error.</p>
   <h3 id="credits" tabindex="-1">Shape credits</h3>
-  <p>HingeLab reconstructs the six animal outlines from the published cuts using straight segments. The geometric presets and Fish sketch are drawn directly in the app.</p>
+  <p>HingeLab reconstructs the six animal outlines from the published cuts using straight segments. The geometric presets and Fish sketch are drawn directly in the app. The six examples from Honeycomb ↔ Spinner through Spool ↔ Bow are original HingeLab designs.</p>
   <dl id="sources"></dl>
 </dialog>
+<script src="tiles.js"></script>
 <script src="geometry.js"></script>
 <script src="manual.js"></script>
 <script src="examples.js"></script>

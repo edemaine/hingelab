@@ -6,8 +6,7 @@ function Geometry() {
   const dot = (a,b) => a[0]*b[0]+a[1]*b[1]
   const norm = a => Math.sqrt(dot(a,a))
   const rotate = ([x,y],t) => [x*Math.cos(t)-y*Math.sin(t), x*Math.sin(t)+y*Math.cos(t)]
-  const H = [[0,0],[1,0],[1,1],[0,1]]
-  const next = i => (i+1)%4
+  const square = [[0,0],[1,0],[1,1],[0,1]]
   const orient = (a,b,c) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
   function area(p) {
     let sum = 0
@@ -89,16 +88,28 @@ function Geometry() {
     return area(q)>0 ? q : q.reverse()
   }
 
+  const tiles=TileDomains({add,sub,mul,rotate,simple,area})
+  const tileGroup=(model,net)=>tiles.group(model,net,basis)
+  const frame=model=>model?.family ? tiles.triangle(model.family,model.reversed,model.angles) : square
+  // Reflect in a side of the actual triangle. Chart B also reverses y,
+  // making the composition a rotation of each rigid piece.
+  function reflect(p,i,H) {
+    const a=H[i],v=sub(H[(i+1)%3],a),d=sub(p,a)
+    return add(a,sub(mul(v,2*dot(d,v)/dot(v,v)),d))
+  }
+
   // Use positively indexed coordinates in both charts. B's physical basis
   // is (u,-v), so this reflection in coordinates is a rigid turn in the plane.
-  function transfer(p,i) {
+  function transfer(p,i,H=square) {
+    if (H.length===3) return reflect(p,i,H)
     const h=H[i], s=i%2 ? -1 : 1
     return [h[0]+s*(p[0]-h[0]), h[1]-s*(p[1]-h[1])]
   }
   // A tree is stored in the chart where it is INTERNAL. Numeric seeds
   // use offsets from straight arms. Explicit trees allow independent
   // polylines for each arm and the spine.
-  function tree(params,split) {
+  function tree(params,split,H=square) {
+    const next=i=>(i+1)%H.length
     const a=params.arms ? params.spine[0] : params.slice(0,2)
     const b=params.arms ? params.spine.at(-1) : params.slice(2,4)
     const hubs=[ [a,a,a,a], [a,a,b,b], [a,b,b,a] ][split]
@@ -125,10 +136,10 @@ function Geometry() {
       const middle=spine.slice(1,-1)
       return arm.concat(hubs[i]===a ? middle : middle.reverse(),back)
     })
-    const rim=paths.map((path,i)=>path.slice(1,-1).map(p=>transfer(p,i)))
+    const rim=paths.map((path,i)=>path.slice(1,-1).map(p=>transfer(p,i,H)))
     return {edges,paths,rim,arms,spine,outline: H.flatMap((h,i)=>[h,...rim[i]])}
   }
-  function chart(outside,inside) {
+  function chart(outside,inside,H) {
     const outline=outside.outline
     if (!embedded(loop(outline).concat(inside.edges))) return null
     const pieces=H.map((h,i)=>[h,...outside.rim[i],...inside.paths[i].slice(1).reverse()])
@@ -136,26 +147,36 @@ function Geometry() {
     return {pieces,outline,hinges:H,edges:inside.edges}
   }
   function construct(model) {
-    const [a,b]=model.trees.map((p,i)=>tree(p,model.splits[i]))
-    const A=chart(a,b)
+    if (model.tiles) {
+      const nets=model.tiles.map(t=>tiles.domain(model,t))
+      return nets.every(Boolean) ? nets : null
+    }
+    const H=frame(model)
+    // Keep each Y within one sheet so unfolding needs only three flaps.
+    if (H.length===3 && model.trees.some(t=>t.spine.concat(...t.arms).some(p=>
+      H.some((a,i)=>orient(a,H[(i+1)%3],p)<1e-6)))) return null
+    const [a,b]=model.trees.map((p,i)=>tree(p,model.splits[i],H))
+    const A=chart(a,b,H)
     if (!A) return null
-    const B=chart(b,a)
+    const B=chart(b,a,H)
     return B && [A,B]
   }
   function basis(model) {
+    if (model.family) return [[1,0],[0,1]]
     const w=Math.exp(model.logWidth)
     return [[w,0],[model.shear,1/w]]
   }
   function develop(charts,model) {
+    if (model.tiles) return charts
     const [u,v]=basis(model)
     return charts.map(({pieces,outline,hinges,edges},side)=>{
       const map=([x,y])=>add(mul(u,x),mul(v,side ? -y : y))
-      return {pieces:pieces.map(p=>p.map(map)),outline:outline.map(map),
+      return {pieces:pieces.map(p=>p.map(map)),outline:outline.map(map),angles:model.angles,
         hinges:hinges.map(map),edges:edges.map(e=>e.map(map))}
     })
   }
   function reduced(model) {
-    let [a,b]=basis(model)
+    let [a,b]=model.family==='p1' ? tileGroup(model).periods : basis(model)
     for (;;) {
       if (dot(a,a)>dot(b,b)) [a,b]=[b,a]
       const m=dot(b,a)/dot(a,a)
@@ -164,6 +185,7 @@ function Geometry() {
     }
   }
   function surface(model) {
+    if (model.family) return tiles.names[model.family]
     const [a,b]=reduced(model)
     return Math.abs(dot(a,b))<1e-10 ? 'Rectangle envelope' : 'Tetramonohedron'
   }
@@ -187,19 +209,38 @@ function Geometry() {
       trees:m.trees.slice().reverse().map(([x,y,z,w])=>[y,x,w,z])}
   }
 
-  // Interpolate relative hinge angles. The chosen joint is open. Return
-  // all five chain endpoints so closure at both ends can be inspected.
+  // For doubled triangles a hinge at angle α turns through 2π-2α.
+  // The five hinged tile-makers have integral rates in units of π/divisor.
+  function schedule(net,open) {
+    const H=net.hinges,n=H.length
+    const ids=H.map((_,i)=>(open+i)%n)
+    const divisor=net.angles || n===4 ? 1 : Math.abs(Math.abs(H[2][1])-H[1][0])<eps ? 2 : 3
+    let turns=0
+    const rates=ids.map((i,j)=>{
+      if (j) {
+        const p=sub(H[(i+n-1)%n],H[i]),q=sub(H[(i+1)%n],H[i])
+        const angle=Math.atan2(Math.abs(p[0]*q[1]-p[1]*q[0]),dot(p,q))
+        const rate=2*divisor*(1-angle/Math.PI)
+        turns+=n===4 ? 1 : net.angles ? rate : Math.round(rate)
+      }
+      return turns
+    })
+    return {ids,rates,divisor}
+  }
   function motion(net,t,open=0) {
     const pieces=[], joints=[net.hinges[open]]
-    for (let j=0;j<4;j++) {
-      const i=(open+j)%4
-      const map=p=>add(joints[j],rotate(sub(p,net.hinges[i]),-j*Math.PI*t))
+    const {ids,rates,divisor}=schedule(net,open)
+    for (const [j,i] of ids.entries()) {
+      const map=p=>add(joints[j],rotate(sub(p,net.hinges[i]),-rates[j]*Math.PI*t/divisor))
       pieces[i]=net.pieces[i].map(map)
-      joints.push(map(net.hinges[next(i)]))
+      joints.push(map(net.hinges[(i+1)%ids.length]))
     }
     return {pieces,joints}
   }
   return {add,sub,mul,dot,norm,rotate,area,normalized,simple,triangulate,tree,transfer,construct,basis,
-    develop,reduced,surface,dudeney,seed,swap,motion}
+    develop,reduced,surface,dudeney,seed,swap,motion,schedule,tiles,tileGroup,frame}
 }
-if (typeof module!=='undefined') module.exports=Geometry
+if (typeof module!=='undefined') {
+  var TileDomains=require('./tiles.js')
+  module.exports=Geometry
+}
