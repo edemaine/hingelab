@@ -1,0 +1,242 @@
+:root {
+  --ink:#192d37; --muted:#61717a; --line:#dce2e3; --mint:#e0f4ef; --accent:#00796b;
+  --shadow:0 2px 5px #253b4110,0 1px 2px #253b4106;
+  font:14px/1.4 "Segoe UI", system-ui, sans-serif;
+  color:var(--ink); background:white; accent-color:var(--accent);
+}
+* {box-sizing:border-box}
+body,h2,p {margin:0}
+body {height:100dvh; display:flex; flex-direction:column}
+button,select,textarea,input {color:inherit; font:inherit}
+button,select {background:white; border:0; cursor:pointer; font-weight:550}
+button,.row,header,.brand,form,nav,.seg,.bottom,#zoom {display:flex; align-items:center}
+button {justify-content:center; gap:8px; padding:9px 13px; border-radius:8px; white-space:nowrap}
+button:hover,select:hover {background:#f2f6f5}
+button:disabled {opacity:.55; cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid #56b9ad}
+button svg, i svg {width:18px; height:18px; display:block; flex-shrink:0}
+i {display:inline-block}
+i[data-icon=down] svg {width:15px}
+.outline,.select,.input {border:1px solid #cfd8da; border-radius:9px; box-shadow:0 1px 2px #17354208}
+.icon {padding:7px; color:#485b64}
+header {padding:0 28px; height:72px; flex-shrink:0; border-bottom:1px solid var(--line); gap:13px}
+.brand {font-size:24px; font-weight:720; letter-spacing:-1px; gap:10px}
+.subtitle {border-left:1px solid var(--line); padding:3px 0 3px 21px; margin-left:8px; color:var(--muted)}
+.spacer {flex:1}
+.row,form,.bottom {justify-content:space-between}
+main {display:flex; flex:1; min-height:0}
+aside {width:clamp(310px,23vw,356px); border-right:1px solid var(--line); overflow:auto; flex-shrink:0; padding:0 25px}
+section {padding:23px 0 26px}
+section+section {border-top:1px solid var(--line)}
+h2 {font-size:18px; letter-spacing:-.45px; font-weight:650}
+.seg {background:#eff2f3; padding:4px; border-radius:10px; gap:3px}
+.seg button {font-size:13px; background:transparent; flex:1; color:var(--muted); padding:7px 6px; border-radius:7px}
+.seg button:hover {color:var(--ink)}
+.seg .active {color:var(--ink); background:white; box-shadow:0 1px 4px #192d3721}
+#count {margin:15px 0}
+#examples {margin-left:auto; font-size:13px; padding:6px 9px; color:var(--accent); background:var(--mint)}
+#examples:hover {background:#c7eee5}
+#credit {font-size:12px}
+#credit a {color:var(--accent)}
+#adopt {width:100%; margin-top:12px; color:var(--accent); font-size:13px}
+#gallery {width:min(640px,94vw)}
+#pairs {display:grid; grid-template-columns:1fr 1fr; gap:12px}
+#pairs button {flex-direction:column; min-width:0; gap:4px; padding:14px 8px}
+#pairs span {display:flex; width:100%; margin-bottom:7px}
+#pairs svg {width:50%; height:auto}
+#pairs small {font-weight:400}
+.input {display:flex; align-items:center; margin-top:12px; padding-right:7px; position:relative}
+.input .choose {display:flex; align-items:center; flex:1; gap:11px; padding:12px; text-align:left}
+.input .choose>span {flex:1; display:grid; gap:2px; font-size:15px}
+.choose small {font-size:12px; font-weight:500}
+.input .icon {margin-left:3px}
+.input .icon svg {width:16px}
+.thumb {width:42px; height:42px; background:#f1f5f5; border-radius:7px; padding:6px}
+label {display:flex; gap:9px; align-items:center; font-weight:550}
+section label {margin:21px 0 9px}
+.select {position:relative; overflow:hidden}
+.select i {position:absolute; left:12px; top:13px; pointer-events:none}
+.select i:last-child {left:auto; right:13px}
+.select select {appearance:none; width:100%; padding:12px 34px 12px 40px; font-weight:450}
+output {color:var(--accent); font-size:13px; margin-top:12px}
+input[type=range] {width:100%; cursor:pointer; display:block; margin:4px 0; height:15px}
+.ends,small,p {color:var(--muted); font-size:13px}
+.ends {font-size:12px; margin-top:7px}
+section .screen {font-size:13px; cursor:pointer; margin:19px 0 0; font-weight:450}
+.screen+#solve {margin-top:17px}
+.primary {width:100%; background:var(--accent); color:white; height:46px; margin-top:26px; font-size:15px; box-shadow:0 2px 3px #00383018}
+.primary:hover,.round:hover {background:#006357}
+p {line-height:1.55; margin-top:13px}
+article {background:#f8f9f7; flex:1; min-width:0; position:relative; overflow:hidden}
+#stage,#editor {background-image:radial-gradient(#cdd5d5 .85px,transparent 1px); background-size:20px 20px}
+#stage {position:absolute; inset:0; cursor:grab; touch-action:none}
+#stage:active {cursor:grabbing}
+#drawing {display:block; width:100%; height:100%; user-select:none}
+#drawing .part {transition:opacity .15s}
+#drawing .dim {opacity:.36}
+.toolbar,.bottom {position:absolute; left:24px; right:24px; pointer-events:none; z-index:2}
+.toolbar {top:23px; display:flex; justify-content:center}
+.toolbar>*,.bottom>* {pointer-events:auto}
+.floating {background:white; border:1px solid var(--line); box-shadow:var(--shadow); border-radius:11px}
+#manual {position:absolute; top:82px; left:50%; transform:translateX(-50%); max-width:96%; font-size:13px}
+#tweak {color:var(--accent); background:transparent}
+#tweak:hover {background:var(--mint)}
+#tools {display:flex; align-items:center; gap:3px; padding:4px}
+#tools button {padding:7px 9px}
+#editHint {font-size:12px; padding:0 9px; white-space:nowrap}
+#editHint.warning {color:#a33c21}
+#forward svg {transform:scaleX(-1)}
+#done {background:var(--accent); color:white}
+#done:hover {background:#006357}
+#stage[data-action=point] {cursor:move}
+#stage[data-action=edge] {cursor:crosshair}
+.handles {pointer-events:none}
+.handles .linked {fill:#ffe654; stroke:#172d38; stroke-width:2}
+@media(max-width:940px) and (min-width:761px), (max-width:585px) {
+  #tools {flex-wrap:wrap; justify-content:center; width:270px}
+  #editHint {width:100%; text-align:center}
+}
+@media(max-width:760px) {
+  #manual {top:61px}
+  #tools button {padding:5px 7px}
+  #tweak {padding:6px 10px}
+}
+#optimizing {
+  position:absolute; top:82px; left:50%; transform:translateX(-50%); z-index:1;
+  display:flex; align-items:center; gap:9px; padding:8px 14px; pointer-events:none;
+  color:var(--accent); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#optimizing::before {
+  content:""; width:14px; height:14px; border:2px solid var(--mint);
+  border-top-color:currentColor; border-radius:50%;
+}
+@media(prefers-reduced-motion:no-preference) {
+  #optimizing::before {animation:spin .8s linear infinite}
+}
+@keyframes spin {to {transform:rotate(1turn)}}
+nav {padding:4px; gap:3px}
+nav button {padding:9px 16px; color:#56666e}
+nav button.active {color:var(--accent); background:var(--mint)}
+#view {position:absolute; right:0; top:2px; padding:10px 12px}
+.pop {position:absolute; z-index:4; padding:9px; box-shadow:0 6px 24px #12252d18, var(--shadow)}
+#options {right:0; top:54px; width:217px}
+.pop label {padding:9px; font-weight:450; cursor:pointer}
+input[type=checkbox] {width:16px; height:16px; margin:0; cursor:pointer}
+.bottom {bottom:22px; gap:10px}
+#data {font-size:13px; font-weight:500; padding:11px 14px; gap:10px}
+#data span {color:var(--muted); padding-left:12px; border-left:1px solid var(--line)}
+#data svg:first-child {color:var(--accent)}
+#metrics {bottom:53px; left:0; padding:18px; width:min(305px,100%)}
+#metrics .row {margin-top:10px; font-size:13px; gap:15px}
+#metrics button {margin-top:10px; color:var(--accent)}
+#check button {display:inline; color:inherit; text-decoration:underline; padding:0}
+#zoom {padding:4px; gap:1px}
+#scale {width:54px; font-size:13px; padding:6px 0; font-variant-numeric:tabular-nums}
+#home {border-left:1px solid var(--line); border-radius:0 6px 6px 0; margin-left:4px; padding-left:11px}
+#motionPanel,#tilePanel {position:absolute; bottom:87px; left:50%; transform:translateX(-50%); padding:12px 16px; max-width:95%}
+#motionPanel {width:476px}
+#motionPanel .row,#tilePanel .row {gap:14px}
+#motionPanel small {display:block; text-align:center; margin-top:7px; font-size:12px}
+#motionPanel select {font-size:13px}
+.round {background:var(--accent); border-radius:50%; padding:10px; color:white}
+#tilePanel .seg {width:180px}
+#tilePanel label {white-space:nowrap}
+dialog {border:1px solid var(--line); color:inherit; border-radius:18px; padding:24px; width:min(460px,94vw); box-shadow:0 12px 60px #12252d22}
+dialog::backdrop {background:#14273550}
+dialog form {margin-bottom:16px}
+#editor {margin-top:12px; width:100%; display:block; touch-action:none; cursor:crosshair; background-color:#f8faf9; border:1px solid var(--line); border-radius:10px}
+#editor circle {cursor:move}
+#edit p {margin:8px 0}
+#error {color:#af351b}
+summary {font-size:13px; font-weight:600; cursor:pointer}
+textarea {width:100%; margin-top:8px; font:13px monospace}
+#guide {width:min(560px,94vw); padding-top:0; scroll-padding-top:76px}
+#guide form {position:sticky; top:0; padding:16px 0 12px; background:white; border-bottom:1px solid var(--line)}
+#guide a,#showCredits {color:var(--accent)}
+#showCredits {display:inline; padding:0; text-decoration:underline}
+#sources {margin:0; font-size:13px; line-height:1.5}
+#sources dt {font-weight:650; margin-top:12px}
+#sources dd {margin:2px 0 0}
+#sources a {display:block; margin-top:2px}
+h3 {margin:18px 0 0; font-size:15px}
+#guide p {margin-top:7px; font-size:14px}
+.menu {left:0; top:calc(100% + 5px); width:100%; max-height:255px; overflow:auto}
+.menu button {width:100%; justify-content:flex-start; padding:7px; font-weight:450}
+.menu .thumb {width:32px; height:32px; padding:4px}
+[hidden] {display:none!important}
+@media(max-height:850px) and (min-width:761px) {
+  header {height:61px}
+  section {padding:16px 0}
+  section label {margin:15px 0 7px}
+  #count {margin:10px 0}
+  .input .choose {padding:8px}
+  .primary {margin-top:19px}
+}
+@media(max-width:1080px) {
+  .toolbar {justify-content:flex-start}
+  .toolbar,.bottom {left:15px;right:15px}
+  nav button {padding:9px 11px}
+  #data span {display:none}
+}
+@media(max-width:920px) {
+  .subtitle,#view span,#view i:last-child {display:none}
+  nav button {padding:9px; font-size:13px; gap:5px}
+}
+@media(max-width:760px) {
+  body {height:auto}
+  header {height:60px; padding:0 14px; gap:6px}
+  .brand {font-size:20px; gap:6px}
+  .brand svg {width:29px}
+  header button {padding:8px; font-size:13px}
+  #help {font-size:0; gap:0}
+  main {display:flex; flex-direction:column}
+  article {order:-1; flex:none; height:clamp(385px,54dvh,620px); border-bottom:1px solid var(--line)}
+  aside {width:100%; padding:0 18px; border:0; overflow:visible}
+  #inputs {display:flex; gap:10px; flex-wrap:wrap}
+  .input {flex:1; min-width:148px; margin:0}
+  .input .choose {padding:8px; gap:7px; min-width:0}
+  .input .choose>span {font-size:13px}
+  .choose .thumb {width:30px; height:30px; padding:3px}
+  .input .choose i {display:none}
+  .input .icon {padding:4px}
+  section {padding:15px 0 18px}
+  .bottom,.toolbar {left:10px; right:10px}
+  .toolbar {top:12px}
+  #optimizing {top:64px; font-size:13px}
+  .bottom {bottom:10px}
+  #data {font-size:11px; padding:10px 8px; gap:4px}
+  #zoom {padding:2px}
+  #zoom button {padding:6px}
+  #home {display:none}
+  nav button {padding:8px; font-size:12px}
+  #motionPanel,#tilePanel {bottom:61px; padding:8px}
+  #tilePanel .row,#motionPanel .row {gap:8px}
+  #tilePanel label {font-size:12px}
+  #motionPanel small {margin-top:4px}
+}
+@media(max-width:390px) {
+  nav button svg,#data svg:first-child {display:none}
+  .input .thumb {display:none}
+  #tilePanel .seg {width:148px}
+}
+@media(max-width:510px) {
+  #gallery {padding:15px}
+  #pairs {gap:7px}
+  #pairs button {font-size:12px; padding:10px 2px}
+  #pairs small {font-size:11px}
+}
+#edit #hint {min-height:41px}
+#edit #error {min-height:21px}
+#edit .primary {margin-top:9px}
+
+@media(max-width:1000px) {
+  #view span,#view i:last-child {display:none}
+}
+@media(max-width:860px) and (min-width:761px), (max-width:510px) {
+  nav button svg {display:none}
+  nav button {padding:8px 7px}
+}
+@media(max-width:365px) {
+  nav button {padding:8px 4px; font-size:11px}
+  #view {padding:8px}
+}

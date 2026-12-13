@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HingeLab · Reversible dissections</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+      <g stroke="#192d37" stroke-width="1.6" stroke-linejoin="round">
+        <path fill="#ff7963" d="M3 3H19L15 14 3 20Z"/>
+        <path fill="#ffc754" d="M19 3H33V16L15 14Z"/>
+        <path fill="#48c1b0" d="M33 16V33H17L15 14Z"/>
+        <path fill="#969cf5" d="M17 33H3V20L15 14Z"/>
+        <circle cx="15" cy="14" r="3.2" fill="white"/>
+      </g>
+    </svg>
+    HingeLab
+  </div>
+  <div class="subtitle">Reversible hinged dissections</div>
+  <div class="spacer"></div>
+  <button id="help" class="plain"><i data-icon="help"></i>How it works</button>
+  <button id="export" class="outline"><i data-icon="download"></i>Export SVG</button>
+</header>
+<main>
+  <aside>
+    <section>
+      <div class="row">
+        <h2>Target shapes</h2>
+        <button id="examples" aria-haspopup="dialog">Examples</button>
+        <button class="icon" id="reset" aria-label="Reset to square and triangle" title="Reset to square and triangle"><i data-icon="reset"></i></button>
+      </div>
+      <div class="seg" id="count">
+        <button data-value="1">One shape</button><button data-value="2" class="active">Two shapes</button>
+      </div>
+      <div id="inputs"></div>
+      <button class="outline" id="adopt" hidden>Use both as targets</button>
+      <p id="credit" hidden><a target="_blank" rel="noopener"></a><br>Changing a target or optimizing refits these outlines with the bend limit below.</p>
+      <p id="singleNote" hidden>Only A is fitted. B is a compatible partner generated from the same surface.</p>
+    </section>
+    <section>
+      <h2>Search settings</h2>
+      <label for="family">Surface</label>
+      <div class="select"><i data-icon="surface"></i><select id="family">
+        <option value="auto">Automatic</option>
+        <option value="envelope">Rectangle envelope</option>
+        <option value="tetra">Tetramonohedron</option>
+      </select><i data-icon="down"></i></div>
+      <div class="row"><label for="bends">Bends per branch</label><output id="bendCount" for="bends">Straight</output></div>
+      <input id="bends" type="range" min="0" max="8" value="0" step="1">
+      <div class="row ends" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+      <div id="priority">
+        <div class="row"><label for="weight">Fit priority</label><output id="balance">Equal</output></div>
+        <input id="weight" type="range" min="5" max="95" value="50" step="5">
+        <div class="row ends"><span>Shape A</span><span>Shape B</span></div>
+      </div>
+      <label class="screen"><input type="checkbox" id="clear">Require clear motion</label>
+      <button class="primary" id="solve"><i data-icon="spark"></i><span>Optimize shapes</span></button>
+      <p id="message" role="status"></p>
+    </section>
+  </aside>
+  <article>
+    <div class="toolbar">
+      <nav id="modes" class="floating">
+        <button class="active" data-value="pair"><i data-icon="pair"></i>Dissection</button>
+        <button data-value="motion"><i data-icon="play"></i>Motion</button>
+        <button data-value="unfold"><i data-icon="surface"></i>Unfolding</button>
+        <button data-value="tiling"><i data-icon="tiles"></i>Tiling</button>
+      </nav>
+      <button class="floating" id="view" aria-label="View options" aria-expanded="false"><i data-icon="view"></i><span>View</span><i data-icon="down"></i></button>
+      <div class="pop floating" id="options" hidden>
+        <label><input type="checkbox" id="showJoints" checked>Hinges</label>
+        <div id="foldOption" hidden>
+          <label><input type="checkbox" id="showFolds" checked>Fold lines</label>
+          <label><input type="checkbox" id="showCuts" checked>Trace cuts when folded</label>
+        </div>
+        <label><input type="checkbox" id="showFrame">Hinge parallelogram</label>
+        <label><input type="checkbox" id="showTarget" checked>Target outlines</label>
+        <label><input type="checkbox" id="showLabels">Piece numbers</label>
+        <label><input type="checkbox" id="showGrid" checked>Dot grid</label>
+      </div>
+    </div>
+    <div id="stage"><svg xmlns="http://www.w3.org/2000/svg" id="drawing" role="img"></svg></div>
+    <div id="manual" class="floating">
+      <button id="tweak"><i data-icon="pencil"></i>Edit dissection</button>
+      <div id="tools" hidden>
+        <small id="editHint" role="status"></small>
+        <button id="back" class="icon" title="Undo (Ctrl+Z)" aria-label="Undo edit"><i data-icon="reset"></i></button>
+        <button id="forward" class="icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo edit"><i data-icon="reset"></i></button>
+        <button id="removeBend" title="Remove selected bend (Delete)">Remove bend</button>
+        <button id="done">Done</button>
+      </div>
+    </div>
+    <div id="optimizing" class="floating" aria-hidden="true" hidden></div>
+    <div id="motionPanel" class="floating" hidden>
+      <div class="row">
+        <button class="round" id="play" aria-label="Play"><i data-icon="play"></i></button>
+        <b id="from">A</b><input aria-label="Motion position" type="range" id="time" step="any" value="0" min="0" max="1000"><b id="to">B</b>
+        <select id="open" aria-label="Hinge to open">
+          <option value="0">Open hinge 1</option><option value="1">Open hinge 2</option>
+          <option value="2">Open hinge 3</option><option value="3">Open hinge 4</option>
+        </select>
+        <button class="icon" id="reverse" aria-label="Reverse unfolding" title="Reverse direction" hidden><i data-icon="reverse"></i></button>
+      </div>
+      <small id="check"></small>
+      <small id="unfoldHint" hidden>Drag to rotate · White lines trace cuts · Dashes show folds</small>
+    </div>
+    <div id="tilePanel" class="floating" hidden>
+      <div class="row">
+        <div class="seg" id="which"><button data-value="0" class="active">Shape A</button><button data-value="1">Shape B</button></div>
+        <label><input type="checkbox" id="seams" checked>Show cuts</label>
+      </div>
+    </div>
+    <div class="bottom">
+      <button id="data" class="floating" aria-expanded="false"></button>
+      <div id="metrics" class="floating pop" hidden></div>
+      <div class="floating" id="zoom">
+        <button class="icon" aria-label="Zoom out" id="less"><i data-icon="minus"></i></button>
+        <button id="scale" title="Reset zoom and position">100%</button>
+        <button class="icon" aria-label="Zoom in" id="more"><i data-icon="plus"></i></button>
+        <button class="icon" aria-label="Fit to view" id="home"><i data-icon="fit"></i></button>
+      </div>
+    </div>
+  </article>
+</main>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+  <form method="dialog"><h2 id="galleryTitle">Example dissections</h2><button class="icon" aria-label="Close"><i data-icon="close"></i></button></form>
+  <div id="pairs"></div>
+  <p>The animals are polygonal reconstructions of published figures. The pieces can overlap during motion. <button id="showCredits">Shape credits</button></p>
+</dialog>
+<dialog id="edit">
+  <form method="dialog"><h2>Edit target <span id="letter"></span></h2><button class="icon" aria-label="Close"><i data-icon="close"></i></button></form>
+  <div class="row">
+    <button class="outline" id="newShape"><i data-icon="pencil"></i>Draw new</button>
+    <button id="undo" class="plain">Undo</button>
+  </div>
+  <svg id="editor" viewBox="0 0 400 320" aria-label="Polygon editor"></svg>
+  <p id="hint"></p>
+  <details><summary>Vertex coordinates</summary>
+    <textarea rows="4" id="coords" aria-label="Vertex coordinates" spellcheck="false"></textarea>
+    <small>One x, y pair per line. The y-axis points down.</small>
+  </details>
+  <p role="alert" id="error"></p>
+  <button class="primary" id="apply">Use shape</button>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <form method="dialog"><h2 id="guideTitle">How it works</h2><button class="icon" aria-label="Close"><i data-icon="close"></i></button></form>
+  <h3>Choose a silhouette or a pair</h3>
+  <p>Start with Henry E. Dudeney’s square and triangle, or open <b>Examples</b> to try an animal pair. Hover over a piece to find it in both shapes.</p>
+  <p>Pick a target from the menu or use the pencil to draw a simple polygon. With <b>One shape</b>, HingeLab finds a compatible partner. With <b>Two shapes</b>, it tries to match both outlines.</p>
+  <h3>How the two shapes fit together</h3>
+  <p>Follow an interior cut in the square. It becomes part of the triangle’s outline as adjacent pieces turn 180° relative to each other. The triangle’s cuts likewise form the square’s outline. This exchange makes the dissection <em>reversible</em>.</p>
+  <p>Jin Akiyama, Erik D. Demaine and Stefan Langerman <a href="https://arxiv.org/abs/1803.01172" target="_blank" rel="noopener">proved that two polygons admit a reversible hinged dissection</a> exactly when they are noncrossing nets of one polyhedron. HingeLab searches for such nets on convex surfaces.</p>
+  <h3>Fit the outlines</h3>
+  <p>HingeLab adjusts the hinge parallelogram and both cut trees to fit your targets. <b>Automatic</b> searches rectangle envelopes and tetramonohedra. The search runs locally when a target changes. It explores four-piece designs and can miss the best fit. Run it again to refine the result.</p>
+  <p>Each branch from a hinge to a junction can have up to eight bends. Zero keeps the cuts straight. More bends allow finer details and take longer to search. <b>Fit priority</b> weights the two squared errors.</p>
+  <h3>Read the result</h3>
+  <p>Each error is the RMS distance between 64 corresponding boundary samples after area normalization and rigid alignment, as a percentage of the square root of area. Dashed outlines show the targets. Click the surface name for measurements.</p>
+  <p>Drag to pan. Export SVG saves the current diagram. Download the coordinates from the surface panel.</p>
+  <h3>Edit a dissection</h3>
+  <p>Turn on <b>View → Hinge parallelogram</b> to see how the four hinges line up. They correspond to the 4-base in Jin Akiyama and Kiyoko Matsunaga’s <a href="https://www.jstage.jst.go.jp/article/ipsjjip/28/0/28_750/_article" target="_blank" rel="noopener">algorithm for folding Conway tiles</a>. These points become the four vertices of the folded surface.</p>
+  <p>Choose <b>Edit dissection</b>. Drag a point on a cut or outline to move all its copies. Click an edge to add a bend. Select a bend to remove it. White rings reshape the shared hinge parallelogram around its center. Hold Shift to keep its shear fixed. Drag empty space to pan.</p>
+  <p>Both nets must stay simple. Undo and redo work until the next search or example. Done realigns the pair to the targets. Choose <b>Use both as targets</b> to replace the original targets with your edited outlines. Motion checks update after each edit. The search settings apply when you optimize again, which can replace manual cuts.</p>
+  <h3>Unfold the common surface</h3>
+  <p>In <b>Unfolding</b>, watch two copies of the same polyhedron open along different cuts. The white lines trace two noncrossing cut trees, one for each net. This construction is called <em>parcel magic</em>. Jin Akiyama, Stefan Langerman and Kiyoko Matsunaga describe it in <a href="https://arxiv.org/abs/1607.00538" target="_blank" rel="noopener">Reversible Nets of Polyhedra</a>.</p>
+  <p>Try the lobster and fish to see the special case of a flat, doubly covered rectangle. The authors credit J. Akiyama and T. Tsukamoto for <a href="https://arxiv.org/pdf/1607.00538#page=7" target="_blank" rel="noopener">envelope magic</a>, which works on doubly covered polygons.</p>
+  <p>Colors track the pieces. Dashes mark folds within pieces. Drag to rotate both views or use <b>Fit to view</b> to reset the camera. The 3D animation preserves panel shapes and may self-intersect.</p>
+  <h3>Tile the plane</h3>
+  <p>In <b>Tiling</b>, switch between A and B. Both nets have equal area and tile by half-turns and translations. Hide the cuts to see how neighboring outlines fit together.</p>
+  <p>Both surface families belong to Jin Akiyama’s classification of <a href="https://doi.org/10.1080/00029890.2007.11920450" target="_blank" rel="noopener">convex tile-makers</a>, polyhedra whose every net tiles the plane. Stefan Langerman and Andrew Winslow <a href="https://andrewwinslow.com/papers/tilemakers-jcdcgg15.pdf" target="_blank" rel="noopener">extended the classification to closed surfaces</a>.</p>
+  <h3>Try a motion</h3>
+  <p>Motion opens one joint and turns the other three at equal rates. HingeLab tries all four openings and selects a clear one when possible. It checks triangle overlap between animation frames using polynomial roots. This numerical test allows touching and can miss near-degenerate cases. A collision rules out only that particular motion.</p>
+  <p>Require clear motion filters the finalists and tries intermediate designs between each finalist and a simpler seed. At least one opening must pass the numerical test. This may increase the shape error.</p>
+  <h3 id="credits" tabindex="-1">Shape credits</h3>
+  <p>HingeLab reconstructs the six animal outlines from the published cuts using straight segments. The geometric presets and Fish sketch are drawn directly in the app.</p>
+  <dl id="sources"></dl>
+</dialog>
+<script src="geometry.js"></script>
+<script src="manual.js"></script>
+<script src="examples.js"></script>
+<script src="solver.js"></script>
+<script src="motion.js"></script>
+<script src="unfold.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
